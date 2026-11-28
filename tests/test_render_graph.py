@@ -35,7 +35,15 @@ BEATMAP = {
 }
 
 
-def _track(style: dict) -> Track:
+CLIP_TIMELINE = [
+    Path("/tracks/demo/images/01.jpg"),
+    Path("/tracks/demo/clips/a.mp4"),
+    Path("/tracks/demo/images/02.jpg"),
+    Path("/tracks/demo/clips/b.mov"),
+]
+
+
+def _track(style: dict, clips: bool = False) -> Track:
     return Track(
         root=Path("/tracks/demo"),
         audio=Path("/tracks/demo/audio.wav"),
@@ -44,6 +52,8 @@ def _track(style: dict) -> Track:
         style=resolve_style(style),
         hook={"mode": "auto", "target": 45.0, "start": None, "end": None},
         overrides={"cuts": None},
+        clips=[p for p in CLIP_TIMELINE if "clips" in p.parts] if clips else [],
+        timeline=list(CLIP_TIMELINE) if clips else [],
     )
 
 
@@ -99,6 +109,9 @@ def _cases():
         False,
         {"reactive": True, "readouts": True, "schematic": True},
     )
+    # Video clips as segments (#14): looped/trimmed inputs, fps-conformed chains.
+    yield "clips", {}, "horizontal", False, {"clips": True}
+    yield "preview-clips", {}, "vertical", True, {"clips": True}
 
 
 CASES = {name: rest for name, *rest in _cases()}
@@ -116,7 +129,7 @@ def _clips(extra: dict, size: tuple[int, int]) -> tuple[ReactiveClip, ...]:
 
 
 def _command(style, aspect_key, preview, extra) -> list[str]:
-    track = _track(style)
+    track = _track(style, clips=bool(extra.get("clips")))
     aspect = ASPECTS[aspect_key]
     window = (0.0, 60.0) if aspect.kind == "horizontal" else (8.0, 53.0)
     plan = plan_for(track, BEATMAP, window, preview)
@@ -187,3 +200,24 @@ def test_full_res_output_sizes():
     assert output_size(ASPECTS["vertical"]) == (1080, 1920)
     assert output_size(ASPECTS["square"]) == (1080, 1080)
     assert output_size(ASPECTS["horizontal"]) == (1920, 1080)
+
+
+def test_clip_segments_loop_trim_and_conform():
+    cmd = _command({}, "horizontal", False, {"clips": True})
+    graph = cmd[cmd.index("-filter_complex") + 1].split(";")
+    track = _track({}, clips=True)
+    plan = plan_for(track, BEATMAP, (0.0, 60.0))
+    assert {s.kind for s in plan.segments} == {"image", "video"}
+    # Segment inputs come first and each one adds exactly one "-i".
+    first = [i for i, a in enumerate(cmd) if a == "-i"][: len(plan.segments)]
+    for seg, i, chain in zip(plan.segments, first, graph, strict=False):
+        path = cmd[i + 1]
+        assert path == str(CLIP_TIMELINE[seg.media_index])
+        if seg.kind == "video":
+            assert cmd[i - 4 : i] == ["-stream_loop", "-1", "-t", cmd[i - 1]]
+            assert float(cmd[i - 1]) > seg.duration  # long enough to cover the segment
+            assert chain.split("]", 1)[1].startswith("fps=30,")
+            assert ":d=1:" in chain and "trim=end_frame=" in chain
+        else:
+            assert cmd[i - 1] != "-t" and "trim=" not in chain
+            assert chain.split("]", 1)[1].startswith("scale=")

@@ -42,7 +42,7 @@ def test_full_plan_invariants():
 def test_image_indices_cycle():
     plan = plan_timeline(make_beatmap(), full_window(60.0), 3, STYLE)
     assert len(plan.segments) > 3
-    assert [s.image_index for s in plan.segments] == [i % 3 for i in range(len(plan.segments))]
+    assert [s.media_index for s in plan.segments] == [i % 3 for i in range(len(plan.segments))]
 
 
 def test_explicit_cuts_are_used():
@@ -162,7 +162,7 @@ def test_slice_plan_preserves_cuts_and_images():
     sliced = slice_plan(plan, 1.0, 5.0, 3)
     assert sliced.duration == pytest.approx(4.0)
     assert [b.time for b in sliced.boundaries] == pytest.approx([0.0, 1.0, 3.0, 4.0])
-    assert [s.image_index for s in sliced.segments] == [0, 1, 2]
+    assert [s.media_index for s in sliced.segments] == [0, 1, 2]
 
 
 def test_slice_plan_keeps_image_phase_mid_segment():
@@ -175,7 +175,7 @@ def test_slice_plan_keeps_image_phase_mid_segment():
     )
     sliced = slice_plan(plan, 3.0, 7.0, 3)
     assert [b.time for b in sliced.boundaries] == pytest.approx([0.0, 1.0, 3.0, 4.0])
-    assert [s.image_index for s in sliced.segments] == [1, 2, 0]
+    assert [s.media_index for s in sliced.segments] == [1, 2, 0]
 
 
 def test_slice_plan_rejects_empty_slice():
@@ -248,3 +248,65 @@ def test_big_hits_without_onset_data_is_empty():
     assert (
         big_hits({"beats": [0.0, 1.0], "beat_energy": [0, 0], "onset_novelty": [0, 0]}, 0, 2) == []
     )
+
+
+# --- Mixed image/video segments (#14) ---------------------------------------
+
+MIXED = ["image", "video", "image", "image", "video"]
+
+
+def test_count_and_all_image_kinds_plan_identically():
+    beatmap = make_beatmap()
+    by_count = plan_timeline(beatmap, full_window(60.0), 3, STYLE)
+    by_kinds = plan_timeline(beatmap, full_window(60.0), ["image"] * 3, STYLE)
+    assert by_count == by_kinds
+    assert {s.kind for s in by_count.segments} == {"image"}
+
+
+def test_mixed_segments_follow_the_media_sequence():
+    plan = plan_timeline(make_beatmap(), full_window(60.0), MIXED, STYLE)
+    assert len(plan.segments) > len(MIXED)  # wraps around the sequence
+    for i, seg in enumerate(plan.segments):
+        assert seg.media_index == i % len(MIXED)
+        assert seg.kind == MIXED[seg.media_index]
+    assert {s.kind for s in plan.segments} == {"image", "video"}
+
+
+def test_mixed_media_does_not_change_cuts_or_crossfade():
+    beatmap = make_beatmap()
+    stills = plan_timeline(beatmap, full_window(60.0), len(MIXED), STYLE)
+    mixed = plan_timeline(beatmap, full_window(60.0), MIXED, STYLE)
+    assert mixed.boundaries == stills.boundaries
+    assert mixed.xfade == stills.xfade
+    assert [(s.offset, s.duration) for s in mixed.segments] == [
+        (s.offset, s.duration) for s in stills.segments
+    ]
+
+
+def test_single_segment_takes_the_first_media_kind():
+    plan = plan_timeline(make_beatmap(duration=1.0), full_window(1.0), ["video", "image"], STYLE)
+    assert [(s.media_index, s.kind) for s in plan.segments] == [(0, "video")]
+
+
+def test_slices_keep_the_media_phase_and_kinds():
+    plan = plan_timeline(
+        make_beatmap(duration=10.0),
+        full_window(10.0),
+        ["image", "video", "image"],
+        STYLE,
+        {"cuts": [2.0, 4.0, 6.0]},
+    )
+    sliced = slice_plan(plan, 3.0, 7.0, ["image", "video", "image"])
+    assert [(s.media_index, s.kind) for s in sliced.segments] == [
+        (1, "video"),
+        (2, "image"),
+        (0, "image"),
+    ]
+    preview = preview_slice(plan, ["image", "video", "image"], seconds=4.0)
+    assert all(s.kind == ["image", "video", "image"][s.media_index] for s in preview.segments)
+
+
+@pytest.mark.parametrize("media", [0, [], ["image", "gif"]])
+def test_invalid_media_is_rejected(media):
+    with pytest.raises(ValueError):
+        plan_timeline(make_beatmap(), full_window(60.0), media, STYLE)

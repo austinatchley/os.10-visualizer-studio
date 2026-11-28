@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+
+IMAGE = "image"
+VIDEO = "video"
+MEDIA_KINDS = (IMAGE, VIDEO)
 
 
 @dataclass(frozen=True)
@@ -15,10 +20,34 @@ class Boundary:
 
 @dataclass(frozen=True)
 class Segment:
+    """One visual on the timeline. `media_index` points into the track's media
+    sequence (`Track.media`); `kind` says whether that source is a still or a
+    video clip (#14)."""
+
     offset: float
     duration: float
-    image_index: int
+    media_index: int
+    kind: str = IMAGE
     transition: str = "fade"
+
+
+Media = int | Sequence[str]
+
+
+def media_kinds(media: Media) -> list[str]:
+    """Normalize the planner's media argument: a count means that many stills,
+    otherwise a sequence of kinds (`"image"` / `"video"`) in timeline order."""
+    if isinstance(media, int):
+        if media < 1:
+            raise ValueError("image_count must be >= 1")
+        return [IMAGE] * media
+    kinds = list(media)
+    if not kinds:
+        raise ValueError("media must not be empty")
+    bad = sorted({k for k in kinds if k not in MEDIA_KINDS})
+    if bad:
+        raise ValueError(f"unknown media kind(s): {', '.join(bad)}")
+    return kinds
 
 
 @dataclass(frozen=True)
@@ -169,26 +198,28 @@ def _finalize(
 def _build_segments(
     boundaries: list[Boundary],
     xfade: float,
-    image_count: int,
+    kinds: list[str],
     duration: float,
     image_offset: int = 0,
 ) -> tuple[list[Segment], float]:
     times = [b.time for b in boundaries]
     n = len(times) - 1
+
+    def seg(offset: float, length: float, i: int) -> Segment:
+        index = (i + image_offset) % len(kinds)
+        return Segment(offset, length, index, kinds[index])
+
     if n <= 1:
-        return [Segment(0.0, duration, image_offset % image_count)], 0.0
+        return [seg(0.0, duration, 0)], 0.0
 
     if xfade <= 0:
-        segments = [
-            Segment(times[i], times[i + 1] - times[i], (i + image_offset) % image_count)
-            for i in range(n)
-        ]
+        segments = [seg(times[i], times[i + 1] - times[i], i) for i in range(n)]
         return segments, 0.0
 
     min_seg = min(times[i + 1] - times[i] for i in range(n))
     xfade = min(xfade, min_seg * 0.4)
     if xfade < 0.01:
-        return _build_segments(boundaries, 0.0, image_count, duration, image_offset)
+        return _build_segments(boundaries, 0.0, kinds, duration, image_offset)
 
     slack = 0.10
     segments: list[Segment] = []
@@ -198,29 +229,26 @@ def _build_segments(
             seg_duration = duration - offset
         else:
             seg_duration = (times[i + 1] - times[i]) + xfade + slack
-        segments.append(
-            Segment(
-                offset,
-                max(seg_duration, xfade + slack),
-                (i + image_offset) % image_count,
-            )
-        )
+        segments.append(seg(offset, max(seg_duration, xfade + slack), i))
     return segments, xfade
 
 
 def plan_timeline(
     beatmap: dict,
     window: tuple[float, float],
-    image_count: int,
+    media: Media,
     style: dict,
     overrides: dict | None = None,
 ) -> Plan:
+    """Plan cuts for `window` and assign media to the segments in order.
+
+    `media` is a still count, or the track's media kinds in timeline order
+    (`media_kinds`); segment `i` gets entry `i % len(media)`."""
     start, end = window
     duration = float(end) - float(start)
     if duration <= 0:
         raise ValueError(f"invalid window: {window}")
-    if image_count < 1:
-        raise ValueError("image_count must be >= 1")
+    kinds = media_kinds(media)
 
     base = int(style["beats_per_cut"])
     overrides = overrides or {}
@@ -251,7 +279,7 @@ def plan_timeline(
             ]
         boundaries = _finalize(candidates, duration)
 
-    segments, xfade = _build_segments(boundaries, float(style["crossfade"]), image_count, duration)
+    segments, xfade = _build_segments(boundaries, float(style["crossfade"]), kinds, duration)
     return Plan(
         window=(float(start), float(end)),
         duration=duration,
@@ -357,14 +385,13 @@ def _segment_index_at(plan: Plan, rel_time: float) -> int:
     return max(0, len(plan.boundaries) - 2)
 
 
-def slice_plan(plan: Plan, start: float, end: float, image_count: int) -> Plan:
+def slice_plan(plan: Plan, start: float, end: float, media: Media) -> Plan:
     """Cut a sub-window out of an existing plan without re-planning cuts."""
     start = max(plan.window[0], float(start))
     end = min(plan.window[1], float(end))
     if end <= start:
         raise ValueError(f"invalid slice: {(start, end)}")
-    if image_count < 1:
-        raise ValueError("image_count must be >= 1")
+    kinds = media_kinds(media)
 
     rel_start = start - plan.window[0]
     rel_end = end - plan.window[0]
@@ -377,7 +404,7 @@ def slice_plan(plan: Plan, start: float, end: float, image_count: int) -> Plan:
         + [Boundary(b.time - rel_start, b.reason) for b in inside]
         + [Boundary(duration, "end")]
     )
-    segments, xfade = _build_segments(boundaries, plan.xfade, image_count, duration, image_offset)
+    segments, xfade = _build_segments(boundaries, plan.xfade, kinds, duration, image_offset)
     return Plan(
         window=(start, end),
         duration=duration,
@@ -389,7 +416,7 @@ def slice_plan(plan: Plan, start: float, end: float, image_count: int) -> Plan:
 
 def preview_slice(
     plan: Plan,
-    image_count: int,
+    media: Media,
     seconds: float = 4.0,
     lead: float = PREVIEW_LEAD,
 ) -> Plan:
@@ -417,5 +444,5 @@ def preview_slice(
         plan,
         window_start + start_rel,
         window_start + end_rel,
-        image_count,
+        media,
     )

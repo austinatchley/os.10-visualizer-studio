@@ -13,9 +13,10 @@ from pathlib import Path
 from PIL import Image
 
 from .aspects import ASPECTS, Aspect
+from .clips import playable
 from .fonts import style_faces
 from .hud import VgmConfig, build_hud, build_vgm_overlay
-from .plan import Plan, big_hits, full_window, plan_timeline, preview_slice, select_hook
+from .plan import VIDEO, Plan, big_hits, full_window, plan_timeline, preview_slice, select_hook
 from .reactive import (
     ReactiveCancelled,
     ReactiveClip,
@@ -223,13 +224,30 @@ def _still_input(path: Path, fps: int, duration: float) -> list[str]:
     return ["-loop", "1", "-framerate", str(fps), "-t", f"{duration:.3f}", "-i", str(path)]
 
 
+def _segment_frames(seg, fps: int) -> int:
+    """Frames a segment's chain emits: its duration plus two frames of headroom
+    so xfade never runs short."""
+    return max(2, math.ceil(seg.duration * fps) + 2)
+
+
+def _segment_input(seg, path: Path, fps: int) -> list[str]:
+    """A still is one decoded frame (zoompan holds it); a clip is read from its
+    start and looped (`-stream_loop -1`) when it is shorter than the segment, then
+    cut to length by `-t` and the chain's `trim` (#14)."""
+    if seg.kind != VIDEO:
+        return ["-i", str(path)]
+    seconds = (_segment_frames(seg, fps) + 1) / fps
+    return ["-stream_loop", "-1", "-t", f"{seconds:.3f}", "-i", str(path)]
+
+
 def plan_for(
     track: Track, beatmap: dict, window: tuple[float, float], preview: bool = False
 ) -> Plan:
     """The timeline to render: the full plan, or a short slice of it for previews."""
-    plan = plan_timeline(beatmap, window, len(track.images), track.style, track.overrides)
+    kinds = track.media_kinds
+    plan = plan_timeline(beatmap, window, kinds, track.style, track.overrides)
     if preview:
-        return preview_slice(plan, len(track.images), PREVIEW_SECONDS)
+        return preview_slice(plan, kinds, PREVIEW_SECONDS)
     return plan
 
 
@@ -300,20 +318,27 @@ def _segment_chain(
     fps = int(style["fps"])
     supersample = int(style["supersample"])
     color_punch = _color_punch(style)
-    frames = max(2, math.ceil(seg.duration * fps) + 2)
+    frames = _segment_frames(seg, fps)
     abs_start = window_start + seg.offset
     hits = [
         round((t - abs_start) * fps)
         for t in big_hits(beatmap, abs_start - PUNCH_CARRY, abs_start + seg.duration)
     ]
     zexpr = _zoom_expr(i, fps, frames, 1.0 + float(style["zoom"]), float(style["beat_punch"]), hits)
-    chain = [
+    video = seg.kind == VIDEO
+    # A clip is conformed to the output frame rate first, then zoompan maps each
+    # input frame to one output frame (d=1), so `on` still counts segment frames
+    # and the drift/punch math is the same as for a still.
+    chain = [f"fps={fps}"] if video else []
+    chain += [
         f"scale={width * supersample}:{height * supersample}:force_original_aspect_ratio=increase",
         f"crop={width * supersample}:{height * supersample}",
         "setsar=1",
         f"zoompan=z='{zexpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-        f"d={frames}:s={width}x{height}:fps={fps}",
+        f"d={1 if video else frames}:s={width}x{height}:fps={fps}",
     ]
+    if video:
+        chain.append(f"trim=end_frame={frames}")
     if color_punch > 0:
         # Baseline follows the segment's energy; the punch decays from the cut.
         # `n` is this segment's own frame counter.
@@ -379,12 +404,13 @@ def build_graph(
     duration = plan.duration
     segments = plan.segments
 
-    # Inputs: one image per segment, then audio, HUD, texture, schematic linework,
-    # reactive clips. Every
+    # Inputs: one image or video clip per segment, then audio, HUD, texture,
+    # schematic linework, reactive clips. Every
     # input adds exactly one "-i", so indices follow an explicit counter.
     inputs: list[str] = []
+    media = track.media
     for seg in segments:
-        inputs += ["-i", str(track.images[seg.image_index])]
+        inputs += _segment_input(seg, media[seg.media_index], fps)
     index = len(segments)
     audio_idx = None
     if not preview:
@@ -595,6 +621,7 @@ def render(
     fingerprint = render_fingerprint(
         track, aspect, beatmap, window, preview=preview, textures_dir=textures_dir
     )
+    track = playable(track)  # undecodable clips drop out; stills take their place
     plan = plan_for(track, beatmap, window, preview)
     size = output_size(aspect, preview)
 

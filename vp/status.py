@@ -82,6 +82,10 @@ def render_fingerprint(
             "fonts": [_file_identity(p) for p in _font_files(style)],
         },
     }
+    if track.timeline:
+        # Only tracks that use clips or an explicit timeline carry these keys, so
+        # image-only fingerprints (and their sidecars) are unchanged by #14.
+        payload["inputs"]["timeline"] = [_file_identity(p) for p in track.timeline]
     blob = json.dumps(payload, sort_keys=True, default=str, separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()
 
