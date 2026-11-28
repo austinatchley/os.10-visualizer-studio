@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .analyze import beatmap_cache_path, load_beatmap
 from .aspects import ASPECTS
+from .clips import playable
 from .config import STYLE_FIELDS, preset_names
 from .manifest import IMAGES_DIRNAME, discover_tracks, manifest_path, write_manifest
 from .plan import plan_timeline
@@ -176,6 +177,7 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
 
 def _cmd_inspect(args: argparse.Namespace) -> int:
     track, beatmap = _prepare(Path(args.track), args)
+    track = playable(track)  # show the timeline the render will actually use
     out_dir = _out_dir(track, args)
     variants = plan_variants(track, beatmap, out_dir, _aspects(args.aspect))
 
@@ -185,12 +187,15 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
         f"{beatmap['tempo']:.1f} BPM  {len(beatmap['beats'])} beats"
     )
     style = track.style
-    print(f"  preset: {style['preset']}  fps: {style['fps']}  images: {len(track.images)}")
+    media = f"images: {len(track.images)}"
+    if track.clips:
+        media += f"  clips: {len(track.clips)}"
+    print(f"  preset: {style['preset']}  fps: {style['fps']}  {media}")
     print(f"  hook: {track.hook['mode']}  target: {track.hook['target']:.0f}s")
 
     for variant in variants:
         plan = plan_timeline(
-            beatmap, variant.window, len(track.images), track.style, track.overrides
+            beatmap, variant.window, track.media_kinds, track.style, track.overrides
         )
         kind = "hook" if variant.is_hook else "full"
         print(
@@ -198,8 +203,14 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
             f"{variant.window[0]:.2f}-{variant.window[1]:.2f}s "
             f"({plan.duration:.2f}s) -> {variant.path}"
         )
-        for boundary in plan.boundaries:
-            print(f"    {boundary.time:7.2f}  {boundary.reason}")
+        media_names = [p.name for p in track.media]
+        for boundary, seg in zip(plan.boundaries, plan.segments, strict=False):
+            source = media_names[seg.media_index]
+            label = f"{boundary.reason:<9} {source}"
+            if seg.kind != "image":
+                label += f" ({seg.kind})"
+            print(f"    {boundary.time:7.2f}  {label}".rstrip())
+        print(f"    {plan.boundaries[-1].time:7.2f}  {plan.boundaries[-1].reason}")
     return 0
 
 
@@ -269,6 +280,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
 
     print(f"initialized {folder}")
     print(f"  add audio to {folder}/ and images to {folder}/images/")
+    print(f"  optional: video clips in {folder}/clips/ are mixed between the images")
     print(f"  then run: vp render {folder}")
     return 0
 

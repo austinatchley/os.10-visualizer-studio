@@ -14,8 +14,10 @@ from pathlib import Path
 
 MANIFEST_NAME = "track.json"
 IMAGES_DIRNAME = "images"
+CLIPS_DIRNAME = "clips"
 AUDIO_EXTS = {".wav", ".mp3", ".flac", ".m4a", ".aiff", ".aif", ".ogg", ".opus"}
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
+CLIP_EXTS = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
 
 
 def manifest_path(folder: Path) -> Path:
@@ -72,3 +74,17 @@ def scan_images(folder: Path) -> list[Path]:
     """Image files in the track's image dir, sorted by name (ignores the manifest)."""
     d = image_dir(folder)
     return sorted(p for p in d.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
+
+
+def clip_dir(folder: Path) -> Path:
+    """Where a track's video clips live: always `clips/` (never the root, so
+    rendered mp4s dropped next to the audio are not picked up as clips)."""
+    return folder / CLIPS_DIRNAME
+
+
+def scan_clips(folder: Path) -> list[Path]:
+    """Video files in the track's `clips/`, sorted by name; `[]` when absent."""
+    d = clip_dir(folder)
+    if not d.is_dir():
+        return []
+    return sorted(p for p in d.iterdir() if p.is_file() and p.suffix.lower() in CLIP_EXTS)

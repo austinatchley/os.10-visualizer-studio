@@ -50,14 +50,15 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 
 | Path | Responsibility |
 |---|---|
-| `vp/manifest.py` | `track.json` read/atomic write, track-folder discovery, image dir/scan (shared by CLI + UI) |
-| `vp/track.py` | Track loading, title precedence, resolved options |
+| `vp/manifest.py` | `track.json` read/atomic write, track-folder discovery, image dir/scan, `clips/` scan (shared by CLI + UI) |
+| `vp/track.py` | Track loading, title precedence, resolved options, media timeline (auto mix / manifest `timeline`) |
 | `vp/config.py` | Defaults, `STYLE_FIELDS`, presets, hook/override resolution |
 | `vp/analyze.py` | librosa analysis, cache, BPM/multiplier overrides |
 | `vp/plan.py` | Pure planner: energy-reactive cuts, hook window, crossfade timing |
 | `vp/hud.py` | Pillow HUD (gradient, title, artist, handle) + VGM watermark overlay per aspect |
 | `vp/fonts.py` | Bundled OFL font registry, font resolution, variable-axis loading |
 | `vp/textures.py` | Texture library discovery + library/custom path resolution |
+| `vp/clips.py` | Clip decode probe (cached) and `playable`: drops undecodable clips from a track's timeline |
 | `vp/audio.py` | ffmpeg mono decode shared by the reactive layers |
 | `vp/spectrum.py` | Pure numpy per-frame log-frequency spectrum (filterbank, normalization, ballistics, trails) |
 | `vp/reactive.py` | Per-frame reactive layers: parallel Pillow drawing → one FFV1+alpha clip per layer, overlaid by `build_graph` |
@@ -137,6 +138,13 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
   must be a pure function of the frame index: the process pool's output is tested to be
   byte-identical to the serial path. The pool uses forkserver/spawn, never fork (the
   studio renders from threads).
+- **Clips.** `Track.media` is the timeline (images and clips); `Track.images` stays the
+  still list and must be non-empty (it is the fallback). The planner takes
+  `track.media_kinds`, and `Segment.media_index` indexes `track.media`. `render` and
+  `inspect` call `clips.playable(track)` first so undecodable clips drop out. A clip
+  segment is `fps` → the still chain with `zoompan d=1` → `trim`; keep both kinds on
+  one chain so punch/color stay identical. Image-only tracks must keep identical graphs
+  and fingerprints (`timeline` enters the fingerprint only when set).
 - **Determinism.** No random effects without a fixed seed (grain uses one).
 
 ## Current work and next steps
@@ -145,8 +153,9 @@ The data-HUD epic is **#80**; its plan is in `DESIGN.md` §12 (M5). Direction: t
 reactive data-HUD is the *default* look (no options set → ready to post for most
 beats), and features that don't serve it are removed. Done: the engine and spectrum
 layer (#81), overlays above the grade (#86), the waveform removal (#87), and the
-data-HUD default (#88), the readouts (#82), and the schematic background (#83). Next:
-clips (#14). Features
+data-HUD default (#88), the readouts (#82), the schematic background (#83), and video
+clips as timeline segments (#14, branch `14-video-clips`, awaiting review). Follow-ups
+from #14: clip upload/ordering in the studio, speed ramps, clip in-points. Features
 stop for the user's review before merging. Test on the user's real beats as well as the
 synthetic regression tracks: copy them into the track folder layout under the
 gitignored `fixtures/` and never modify the originals.

@@ -40,7 +40,7 @@ tracks/midnight-drive/
     01.jpg
     02.jpg
     03.jpg
-  clips/               # reserved for v2 video snippets
+  clips/               # optional video snippets, mixed between the images (#14)
   track.json           # optional manifest (overrides + metadata)
 ```
 
@@ -49,6 +49,10 @@ Rules:
 - Audio: first matching file in root; more than one requires `audio` in the manifest.
 - Images: `images/` if present, else image files in root; sorted by filename; 1+ required
   (3 is the expected default; fewer simply repeat).
+- Clips: video files in `clips/` (or the manifest `clips` list), sorted by filename;
+  optional. The auto mix spreads them evenly between the images (`track.mix_media`);
+  a manifest `timeline` list of image/clip paths sets the order explicitly. At least one
+  image is still required: it is the fallback for clips that fail to decode.
 - Title: `track.json.title` → `title.txt` → cleaned folder name.
 - Image originals are never modified. Cropping/scaling happens at render time so the
   same source works for every aspect.
@@ -436,7 +440,15 @@ visualizer-pipeline/
   hatch.
 - **D3 — Audio strip.** Resolved: deterministic scrolling Pillow strip (#15); ffmpeg
   `showwaves` is never used.
-- **D4 — Video snippets.** Still open: images only; `clips/` segments tracked in #14.
+- **D4 — Video snippets.** Resolved in #14: `clips/` video files are timeline segments.
+  The planner takes the media kinds in timeline order and tags each segment `image` or
+  `video`; cut timing ignores the kind. A clip segment reads the clip from frame 0,
+  loops it (`-stream_loop -1`) when short, conforms it with `fps`, then runs the same
+  cover-crop/zoompan (`d=1`, one output frame per input frame) and color chain as a
+  still, and is cut with `trim`. Clips that fail a first-frame decode probe
+  (`vp/clips.py`) drop out of the timeline with a warning, and stills take their
+  segments. Image-only tracks produce identical graphs and fingerprints. Deferred: speed
+  ramps, choosing a clip's in-point, and clip management in the studio.
 - **D5 — Text.** Title + artist + handle; bundled OFL faces with `font`/`meta_font`,
   `text_case`, `tracking`, and `line_spacing`. `title_font` remains a path override.
 - **D6 — Naming.** `<id>_16x9.mp4`, `<id>_9x16_hook.mp4`, `<id>_1x1_hook.mp4`, where
@@ -490,7 +502,7 @@ visualizer-pipeline/
 - **M3 — Polished (mostly shipped):** `clean`/`punchy`/`balanced` presets (#10), Pillow
   waveform (#15), grain/vignette/texture (#16), README (#13), vibe-aware presets (#19).
   Open: advanced section/phrase detection (#11), performance (#12).
-- **M4 — Expansion:** video snippets (#14) still open; waveform and overlays landed early.
+- **M4 — Expansion:** video snippets (#14) landed with M5; waveform and overlays landed early.
 - **Post-v1 — Web studio:** foundation, jobs/progress/playback/A-B, create-project, image
   editing (#38), track deletion (#39), drag-and-drop builder + reorder (#24), inline
   metadata, and autosave (#25) are implemented. Frontend componentization remains (#29).
@@ -511,7 +523,7 @@ visualizer-pipeline/
   `backplate`, luma grain, and the old presets and `auto` retired (#88); readouts
   (#82): clock, BPM, detected key, beat cells, band meters, and spectrum note callouts,
   each with a `show_*` toggle, in bundled JetBrains Mono; the schematic background
-  (#83): seeded circuit linework with nodes pulsing on bands and downbeats. Next:
-  1. **Video clips as segments (#14).**
+  (#83): seeded circuit linework with nodes pulsing on bands and downbeats; video clips
+  as timeline segments (#14, see D4).
   After the epic: multiple hook windows (#52), the posting kit (#53), and section
   detection (#11; the regression tracks show the intro → verse change gets no cut).

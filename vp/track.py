@@ -7,7 +7,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .config import resolve_hook, resolve_overrides, resolve_style
-from .manifest import AUDIO_EXTS, image_dir, read_manifest, scan_images
+from .manifest import (
+    AUDIO_EXTS,
+    CLIP_EXTS,
+    IMAGE_EXTS,
+    image_dir,
+    read_manifest,
+    scan_clips,
+    scan_images,
+)
+from .plan import IMAGE, VIDEO
 
 
 @dataclass
@@ -21,6 +30,18 @@ class Track:
     style: dict = field(default_factory=dict)
     hook: dict = field(default_factory=dict)
     overrides: dict = field(default_factory=dict)
+    clips: list[Path] = field(default_factory=list)
+    # Timeline order of the visuals (images and clips); empty means `images`.
+    # Segment `i` shows `media[i % len(media)]` (#14).
+    timeline: list[Path] = field(default_factory=list)
+
+    @property
+    def media(self) -> list[Path]:
+        return self.timeline or self.images
+
+    @property
+    def media_kinds(self) -> list[str]:
+        return [media_kind(p) for p in self.media]
 
     @property
     def id(self) -> str:
@@ -38,6 +59,32 @@ class Track:
     @property
     def beatmap_path(self) -> Path:
         return self.cache_dir / "beatmap.json"
+
+
+def media_kind(path: Path) -> str:
+    """`"video"` for a clip file, `"image"` for anything else."""
+    return VIDEO if Path(path).suffix.lower() in CLIP_EXTS else IMAGE
+
+
+def mix_media(images: list[Path], clips: list[Path]) -> list[Path]:
+    """The auto mix: clips spread evenly through the stills, each used once.
+
+    With `n` images and `k` clips, clip `j` goes after image `ceil((j+1)*n/(k+1))`,
+    so clips never sit next to each other while there are stills to separate
+    them and the edit opens on a still. No clips → the images unchanged."""
+    if not clips:
+        return list(images)
+    n, k = len(images), len(clips)
+    out: list[Path] = []
+    slots = [-(-(j + 1) * n // (k + 1)) for j in range(k)]  # ceil
+    j = 0
+    for i, image in enumerate(images, start=1):
+        out.append(image)
+        while j < k and slots[j] <= i:
+            out.append(clips[j])
+            j += 1
+    out += clips[j:]
+    return out
 
 
 def slugify(text: str | None, default: str = "untitled") -> str:
@@ -82,6 +129,35 @@ def _find_images(root: Path, manifest: dict) -> list[Path]:
     return imgs
 
 
+def _find_clips(root: Path, manifest: dict) -> list[Path]:
+    if manifest.get("clips") is not None:
+        clips = [root / p for p in manifest["clips"]]
+        missing = [str(p) for p in clips if not p.is_file()]
+        if missing:
+            raise FileNotFoundError("manifest clips not found: " + ", ".join(missing))
+        bad = [str(p) for p in clips if p.suffix.lower() not in CLIP_EXTS]
+        if bad:
+            raise ValueError("manifest clips must be video files: " + ", ".join(bad))
+        return clips
+    return scan_clips(root)
+
+
+def _find_timeline(root: Path, manifest: dict, images: list[Path], clips: list[Path]) -> list[Path]:
+    raw = manifest.get("timeline")
+    if raw is None:
+        return mix_media(images, clips) if clips else []
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("timeline must be a non-empty list of image/clip paths")
+    items = [root / p for p in raw]
+    missing = [str(p) for p in items if not p.is_file()]
+    if missing:
+        raise FileNotFoundError("timeline files not found: " + ", ".join(missing))
+    bad = [str(p) for p in items if p.suffix.lower() not in IMAGE_EXTS | CLIP_EXTS]
+    if bad:
+        raise ValueError("timeline entries must be images or video clips: " + ", ".join(bad))
+    return items
+
+
 def load_track(root: Path, overrides: dict | None = None) -> Track:
     root = root.resolve()
     if not root.is_dir():
@@ -91,6 +167,8 @@ def load_track(root: Path, overrides: dict | None = None) -> Track:
 
     audio = _find_audio(root, manifest)
     images = _find_images(root, manifest)
+    clips = _find_clips(root, manifest)
+    timeline = _find_timeline(root, manifest, images, clips)
 
     title = manifest.get("title")
     if not title:
@@ -117,4 +195,6 @@ def load_track(root: Path, overrides: dict | None = None) -> Track:
         style=style,
         hook=hook,
         overrides=resolved_overrides,
+        clips=clips,
+        timeline=timeline,
     )

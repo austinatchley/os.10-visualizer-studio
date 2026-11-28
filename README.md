@@ -66,12 +66,16 @@ tracks/midnight-drive/
     01.jpg
     02.jpg
     03.jpg
+  clips/               # optional video snippets (mp4/mov/m4v/webm/mkv)
+    a.mp4
   track.json           # optional manifest
 ```
 
 - Audio: the first matching file in the folder root (more than one requires `audio`).
 - Images: `images/` if present, else image files in the root; sorted by filename and
   cycled through the edit. One or more required; three is the expected default.
+- Clips: video files in `clips/` (never the root), sorted by filename and mixed between
+  the images. Optional; see [Clips](#clips).
 - Title: `track.json.title` → `title.txt` → cleaned folder name.
 - Originals are never modified; cover-cropping happens at render time per aspect.
 
@@ -209,6 +213,27 @@ The studio's `texture` control is a dropdown populated from that library; `vp ui
 --textures DIR` points at a different library. Relative `style.texture` names resolve
 under `textures/`, while `vp render --texture PATH` still accepts a custom image file.
 
+### Clips
+
+Video snippets play as timeline segments alongside the stills (#14). Drop them in
+`clips/` and they are spread evenly between the images, each used once per pass, with
+the edit opening on a still: three images and two clips play
+`01 a 02 b 03`, then repeat. Cuts are planned exactly as for stills; clips only change
+what a segment shows.
+
+- Each clip starts from its first frame at its segment, loops if it is shorter than the
+  segment, and is cut at the segment end. It is cover-cropped to each aspect and
+  conformed to the output fps, and it gets the same beat punch and color treatment as a
+  still. Clip audio is ignored.
+- `"clips": ["broll/a.mp4"]` in `track.json` replaces the `clips/` scan (`[]` turns clips
+  off).
+- `"timeline": ["images/01.jpg", "clips/a.mp4", "clips/a.mp4", "images/02.jpg"]` sets
+  the exact order instead of the auto mix. Segments cycle through it, and entries may
+  repeat.
+- A clip ffmpeg cannot decode is skipped with a warning and the images take its
+  segments; `vp inspect` shows the timeline that will actually render. At least one image
+  is always required.
+
 ### Hook
 
 Vertical and square exports are short excerpts; horizontal is always the full track.
@@ -338,7 +363,8 @@ nests by id: `<out>/<id>/...`.
    an energy-scaled interval), hook-window scoring, and crossfade timing that keeps cuts
    on the beat.
 3. **HUD** (Pillow): bottom gradient, title, artist, and handle per aspect.
-4. **Render** (FFmpeg): cover-crop + Ken Burns, beat-aligned crossfades, HUD overlay,
+4. **Render** (FFmpeg): cover-crop + Ken Burns on stills and looped/trimmed video clips,
+   beat-aligned crossfades, HUD overlay,
    -14 LUFS audio, 48 kHz AAC, H.264 (yuv420p, faststart).
 
 Full internals and decisions live in [`DESIGN.md`](DESIGN.md).
@@ -384,6 +410,5 @@ Open work is tracked in
 
 - #11 advanced section/phrase detection
 - #12 performance tuning
-- #14 video snippets
 - #29 frontend componentization (Lit)
 - #29 frontend componentization (Lit)
