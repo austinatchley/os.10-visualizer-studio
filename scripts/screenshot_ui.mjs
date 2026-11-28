@@ -132,6 +132,12 @@ async function main() {
         vs.map(
           (v) =>
             new Promise((done) => {
+              // The studio's playVideo() restarts playback on canplay/loadeddata,
+              // and seeking fires canplay: detach those before pausing.
+              v.oncanplay = null;
+              v.onloadeddata = null;
+              v.autoplay = false;
+              v.loop = false;
               v.pause();
               v.onseeked = () => done();
               v.currentTime = Math.min(at, Math.max(0, v.duration - 0.05));
@@ -139,6 +145,17 @@ async function main() {
         ),
       );
     }, args.at);
+    // Every preview must be paused on the requested frame.
+    const frozen = await page.evaluate(() =>
+      [...document.querySelectorAll("#preview-grid video")].map((v) => [v.paused, v.currentTime]),
+    );
+    await page.waitForTimeout(500);
+    const still = await page.evaluate(() =>
+      [...document.querySelectorAll("#preview-grid video")].map((v) => [v.paused, v.currentTime]),
+    );
+    if (JSON.stringify(frozen) !== JSON.stringify(still) || still.some(([paused]) => !paused)) {
+      throw new Error(`previews did not stay paused: ${JSON.stringify(still)}`);
+    }
     if (errors.length) throw new Error(`studio page errors:\n${errors.join("\n")}`);
 
     const out = resolve(args.out);
