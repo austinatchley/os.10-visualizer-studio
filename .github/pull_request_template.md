@@ -12,8 +12,15 @@ Closes #
 - [ ] `npm run typecheck` (if `vp/ui/static/` changed)
 - [ ] `pytest -q`
 - [ ] `vp render fixtures/d_short --aspect all` (or explain why not)
+- [ ] Studio screenshots in the Screenshots section (`scripts/screenshot_ui.mjs`)
 - [ ] Docs updated if behavior/config changed
+
+## Screenshots
+
+<!-- Required. Paste the output of:
+       node scripts/screenshot_ui.mjs && scripts/publish_screenshots.sh
+     See CONTRIBUTING.md, "Screenshots". -->
 
 ## Notes
 
-<!-- Screenshots/frames, tradeoffs, follow-ups -->
+<!-- Extra frames, tradeoffs, follow-ups -->
