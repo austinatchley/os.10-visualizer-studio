@@ -77,6 +77,8 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 | `scripts/make_fixtures.py` | Deterministic synthetic tracks for tests |
 | `scripts/make_regression_tracks.py` | Arranged genre-shaped beats with known BPMs + sections; `tests/test_regression_audio.py` synthesizes them on the fly |
 | `scripts/make_textures.py` | Deterministic starter texture generator |
+| `scripts/screenshot_ui.mjs` | Playwright: runs `vp ui`, waits for a track's preview, saves PR screenshots |
+| `scripts/publish_screenshots.sh` | Pushes screenshots to the orphan `pr-screenshots` branch, prints PR Markdown |
 
 ## Invariants and quirks
 
@@ -159,6 +161,11 @@ Every change starts with an issue. See `CONTRIBUTING.md`.
 - Commits: imperative subject, `Refs #N` while in progress, `Closes #N` on the final
   commit.
 - PRs: `Closes #N`, pass CI, complete the PR template checklist.
+- Screenshots: every PR has a Screenshots section with the studio on the branch. Run
+  `node scripts/screenshot_ui.mjs` (venv active; `--track` picks the track that shows
+  the change), look at the PNGs yourself before publishing, then
+  `scripts/publish_screenshots.sh` and paste its Markdown into the PR body. See
+  `CONTRIBUTING.md`.
 - Keep `main` green. Generated media (`fixtures/`, `out/`, `.venv/`) is gitignored.
 
 ## Docs
