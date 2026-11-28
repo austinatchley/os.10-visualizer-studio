@@ -401,14 +401,17 @@ branch/commit/PR flow and checklist. Issue and PR templates live in `.github/`.
 v1 plus os.10.vs, the post-v1 studio, are shipped, including the `vgm` preset
 (grade + watermark overlay, issue #37), studio image editing / track deletion
 (#38/#39), film color grading (`saturation`/`grade`, #20), beat-reactive `color_punch`
-(#21), vibe-aware `auto` presets (#19), the web studio render jobs / A-B / drag-and-drop
-builder (#23/#24), and autosave (#25). CI installs `.[dev,ui]`, generates fixtures, and
-runs the full suite.
+(#21), the web studio render jobs / A-B / drag-and-drop builder (#23/#24), and autosave
+(#25). The data-HUD epic (#80) made the reactive data-HUD the default look: spectrum,
+readouts, schematic background, and video clips as timeline segments (#14). CI installs
+`.[dev,ui]`, generates fixtures, and runs the full suite.
 
 Open work is tracked in
 [issues](https://github.com/austinatchley/visualizer-pipeline/issues):
 
+- #52 multiple hook windows per track
+- #53 posting kit (thumbnails + post metadata)
+- #105 studio clip management
+- #97 render speed
 - #11 advanced section/phrase detection
-- #12 performance tuning
-- #29 frontend componentization (Lit)
 - #29 frontend componentization (Lit)

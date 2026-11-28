@@ -151,16 +151,19 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 
 ## Current work and next steps
 
-The data-HUD epic is **#80**; its plan is in `DESIGN.md` §12 (M5). Direction: the
-reactive data-HUD is the *default* look (no options set → ready to post for most
-beats), and features that don't serve it are removed. Done: the engine and spectrum
-layer (#81), overlays above the grade (#86), the waveform removal (#87), and the
-data-HUD default (#88), the readouts (#82), the schematic background (#83), and video
-clips as timeline segments (#14, branch `14-video-clips`, awaiting review). Follow-ups
-from #14: clip upload/ordering in the studio, speed ramps, clip in-points. Features
-stop for the user's review before merging. Test on the user's real beats as well as the
-synthetic regression tracks: copy them into the track folder layout under the
-gitignored `fixtures/` and never modify the originals.
+The data-HUD epic (**#80**, `DESIGN.md` §12 M5) is done: the reactive data-HUD is the
+*default* look (no options set → ready to post for most beats), and features that don't
+serve it were removed. It shipped the engine and spectrum layer (#81), overlays above
+the grade (#86), the waveform removal (#87), the data-HUD default (#88), the readouts
+(#82), the schematic background (#83), and video clips as timeline segments (#14).
+
+Next, in order: multiple hook windows (#52), the posting kit (#53), studio clip
+management (#105), render speed (#97), and section detection (#11). Deferred from #14:
+clip speed ramps and in-points (no issue yet).
+
+Features stop for the user's review before merging. Test on the user's real beats as
+well as the synthetic regression tracks: copy them into the track folder layout under
+the gitignored `fixtures/` and never modify the originals.
 
 ## Workflow (issue-first)
 
