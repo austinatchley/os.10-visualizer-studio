@@ -27,9 +27,12 @@ repo=$(git remote get-url "$REMOTE" | sed -E 's#\.git$##; s#^.*github\.com[:/]##
 head_sha=$(git rev-parse --short HEAD)
 
 work=$(mktemp -d)
+# Name of the temporary local branch used only when creating the assets branch.
+scratch_branch="$ASSETS_BRANCH-publish-$$"
 cleanup() {
   git worktree remove --force "$work" >/dev/null 2>&1 || rm -rf "$work"
   git worktree prune >/dev/null 2>&1 || true
+  git branch -D "$scratch_branch" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -38,7 +41,7 @@ if git ls-remote --exit-code --heads "$REMOTE" "$ASSETS_BRANCH" >/dev/null 2>&1;
   git worktree add -q --detach "$work" FETCH_HEAD
 else
   git worktree add -q --detach "$work" HEAD
-  git -C "$work" checkout -q --orphan "$ASSETS_BRANCH-new"
+  git -C "$work" checkout -q --orphan "$scratch_branch"
   git -C "$work" rm -rq --cached .
   git -C "$work" clean -fdxq
   printf '# PR screenshots\n\nStudio screenshots referenced from pull requests; one folder per branch.\nPublished by `scripts/publish_screenshots.sh`. Never merged into `main`.\n' \
