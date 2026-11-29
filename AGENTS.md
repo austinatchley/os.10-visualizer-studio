@@ -165,9 +165,13 @@ serve it were removed. It shipped the engine and spectrum layer (#81), overlays 
 the grade (#86), the waveform removal (#87), the data-HUD default (#88), the readouts
 (#82), the schematic background (#83), and video clips as timeline segments (#14).
 
+Since then: full renders ~23% faster with byte-identical output (#97: two piped ffmpeg
+stages, looped constant-zoom stills).
+
 Next, in order: multiple hook windows (#52), the posting kit (#53), studio clip
-management (#105), render speed (#97), and section detection (#11). Deferred from #14:
-clip speed ramps and in-points (no issue yet).
+management (#105), render speed part 2 (#108: changes that alter pixels, so each needs
+review on real beats), clip in-points and speed ramps (#109), and section detection
+(#11).
 
 Features stop for the user's review before merging. Test on the user's real beats as
 well as the synthetic regression tracks: copy them into the track folder layout under

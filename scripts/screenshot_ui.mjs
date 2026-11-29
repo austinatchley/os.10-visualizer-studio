@@ -59,6 +59,7 @@ function freePort() {
 async function waitForServer(url, proc, seconds) {
   const deadline = Date.now() + seconds * 1000;
   while (Date.now() < deadline) {
+    if (proc.spawnError) throw proc.spawnError;
     if (proc.exitCode !== null) throw new Error(`vp ui exited (${proc.exitCode})`);
     try {
       if ((await fetch(`${url}/api/boot`)).ok) return;
@@ -66,6 +67,32 @@ async function waitForServer(url, proc, seconds) {
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`vp ui did not start within ${seconds}s`);
+}
+
+// Screenshot an element cropped to its children. The studio's main pane scrolls
+// inside a viewport-tall page, so first grow the viewport until nothing scrolls;
+// then crop to the last child (#style-controls stretches past its last row).
+async function shootContents(page, selector, path) {
+  const tallest = await page.evaluate(() =>
+    Math.max(...[...document.querySelectorAll("*")].map((el) => el.scrollHeight)),
+  );
+  const viewport = page.viewportSize();
+  if (viewport && tallest > viewport.height) {
+    await page.setViewportSize({ width: viewport.width, height: Math.min(tallest + 100, 8000) });
+    await page.waitForTimeout(300); // let layout settle
+  }
+  const clip = await page.locator(selector).evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const bottom = Math.max(...[...el.children].map((c) => c.getBoundingClientRect().bottom));
+    const pad = parseFloat(getComputedStyle(el).paddingBottom) || 0;
+    return {
+      x: box.left + window.scrollX,
+      y: box.top + window.scrollY,
+      width: box.width,
+      height: Math.min(box.height, bottom - box.top + pad),
+    };
+  });
+  await page.screenshot({ path, fullPage: true, clip });
 }
 
 // The studio marks #status `.busy` while it loads a track or renders a preview.
@@ -89,6 +116,14 @@ async function main() {
     ["ui", "--tracks", args.tracks, "--out", scratch, "--port", String(port), "--no-browser"],
     { stdio: ["ignore", "inherit", "inherit"] },
   );
+  // A missing `vp` is an 'error' event, not an exit; without a handler Node dies
+  // with a bare stack trace.
+  server.on("error", (err) => {
+    server.spawnError =
+      err.code === "ENOENT"
+        ? new Error("`vp` not found on PATH; activate the venv first (source .venv/bin/activate)")
+        : err;
+  });
   let browser;
   try {
     await waitForServer(url, server, 60);
@@ -163,7 +198,7 @@ async function main() {
     const shots = [
       ["01-studio.png", () => page.screenshot({ path: join(out, "01-studio.png"), fullPage: true })],
       ["02-preview.png", () => page.locator("#preview-grid").screenshot({ path: join(out, "02-preview.png") })],
-      ["03-controls.png", () => page.locator("#style-controls").screenshot({ path: join(out, "03-controls.png") })],
+      ["03-controls.png", () => shootContents(page, "#style-controls", join(out, "03-controls.png"))],
     ];
     for (const [name, take] of shots) {
       await take();

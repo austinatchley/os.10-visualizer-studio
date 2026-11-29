@@ -537,6 +537,10 @@ visualizer-pipeline/
   each with a `show_*` toggle, in bundled JetBrains Mono; the schematic background
   (#83): seeded circuit linework with nodes pulsing on bands and downbeats; video clips
   as timeline segments (#14, see D4).
-- **Next (post-M5), in order:** multiple hook windows (#52), the posting kit (#53),
-  studio clip management (#105), render speed (#97), and section detection (#11; the
+- **Post-M5 — Render speed (#97):** two piped ffmpeg stages and looped constant-zoom
+  stills (§4.5); a 90 s 16:9 render on 4 cores went from 287 s to 220 s, output
+  byte-identical.
+- **Next, in order:** multiple hook windows (#52), the posting kit (#53), studio clip
+  management (#105), render speed part 2 (#108; pixel-changing, needs review on real
+  beats), clip in-points and speed ramps (#109), and section detection (#11; the
   regression tracks show the intro → verse change gets no cut).
