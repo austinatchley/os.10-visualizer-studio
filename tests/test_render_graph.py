@@ -18,7 +18,7 @@ import pytest
 from vp.aspects import ASPECTS
 from vp.config import resolve_style
 from vp.reactive import ReactiveClip
-from vp.render import RenderAssets, build_command, build_graph, output_size, plan_for
+from vp.render import RenderAssets, build_commands, build_graph, output_size, plan_for
 from vp.track import Track
 
 SNAPSHOTS = Path(__file__).parent / "snapshots" / "render_graphs.json"
@@ -128,7 +128,7 @@ def _clips(extra: dict, size: tuple[int, int]) -> tuple[ReactiveClip, ...]:
     return tuple(clips)
 
 
-def _command(style, aspect_key, preview, extra) -> list[str]:
+def _commands(style, aspect_key, preview, extra) -> list[list[str]]:
     track = _track(style, clips=bool(extra.get("clips")))
     aspect = ASPECTS[aspect_key]
     window = (0.0, 60.0) if aspect.kind == "horizontal" else (8.0, 53.0)
@@ -141,7 +141,15 @@ def _command(style, aspect_key, preview, extra) -> list[str]:
         reactive=_clips(extra, size),
     )
     graph = build_graph(track, plan, BEATMAP, size, assets, preview)
-    return build_command(graph, int(track.style["fps"]), plan.duration, Path("/out/x.mp4"), preview)
+    return build_commands(
+        graph, int(track.style["fps"]), plan.duration, Path("/out/x.mp4"), preview
+    )
+
+
+def _split(cmd: list[str]) -> tuple[list[str], list[str]]:
+    """(args without the filtergraph, the filtergraph one chain per entry)."""
+    graph = cmd[cmd.index("-filter_complex") + 1]
+    return [a for a in cmd if a != graph], graph.split(";")
 
 
 def _load() -> dict:
@@ -158,11 +166,14 @@ def snapshots():
 
 @pytest.mark.parametrize("name", sorted(CASES))
 def test_graph_matches_snapshot(name, snapshots):
-    cmd = _command(*CASES[name])
+    footage, composite = _commands(*CASES[name])
     # One filter per line keeps snapshot diffs readable.
-    graph = cmd[cmd.index("-filter_complex") + 1].split(";")
+    footage_args, footage_graph = _split(footage)
+    args, graph = _split(composite)
     actual = {
-        "args": [a for a in cmd if a != cmd[cmd.index("-filter_complex") + 1]],
+        "footage_args": footage_args,
+        "footage_graph": footage_graph,
+        "args": args,
         "graph": graph,
     }
     if os.environ.get("UPDATE_SNAPSHOTS"):
@@ -182,15 +193,25 @@ def test_snapshot_file_has_no_stale_cases():
 def test_graph_is_well_formed(name):
     """Structural checks that hold for any valid graph, independent of snapshots."""
     style, aspect_key, preview, extra = CASES[name]
-    cmd = _command(style, aspect_key, preview, extra)
-    n_inputs = cmd.count("-i")
-    graph = cmd[cmd.index("-filter_complex") + 1]
-    referenced = {int(i) for i in re.findall(r"\[(\d+):[va]\]", graph)}
-    assert referenced == set(range(n_inputs))  # every input used, none missing
+    for cmd in _commands(style, aspect_key, preview, extra):
+        graph = cmd[cmd.index("-filter_complex") + 1]
+        referenced = {int(i) for i in re.findall(r"\[(\d+):[va]\]", graph)}
+        assert referenced == set(range(cmd.count("-i")))  # every input used, none missing
+    footage, composite = _commands(style, aspect_key, preview, extra)
+    # The footage stage writes raw rgb24 frames to stdout; the compositor reads
+    # them as input 0 at the output size and rate.
+    assert footage[-5:] == ["-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
+    assert footage[footage.index("-filter_complex") + 1].endswith("format=rgb24[footage]")
+    size = output_size(ASPECTS[aspect_key], preview)
+    head = ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}", "-r", "30"]
+    i = composite.index("pipe:0")
+    assert composite[i - 1 - len(head) : i - 1] == head
+    graph = composite[composite.index("-filter_complex") + 1]
+    assert graph.startswith("[0:v]settb=AVTB,setpts=PTS-STARTPTS[footage]")
     assert "[vout]" in graph
     has_audio = "[aout]" in graph
     assert has_audio is (not preview)
-    assert ("-c:a" in cmd) is has_audio
+    assert ("-c:a" in composite) is has_audio
 
 
 def test_full_res_output_sizes():
@@ -203,7 +224,7 @@ def test_full_res_output_sizes():
 
 
 def test_clip_segments_loop_trim_and_conform():
-    cmd = _command({}, "horizontal", False, {"clips": True})
+    cmd = _commands({}, "horizontal", False, {"clips": True})[0]
     graph = cmd[cmd.index("-filter_complex") + 1].split(";")
     track = _track({}, clips=True)
     plan = plan_for(track, BEATMAP, (0.0, 60.0))
@@ -221,3 +242,18 @@ def test_clip_segments_loop_trim_and_conform():
         else:
             assert cmd[i - 1] != "-t" and "trim=" not in chain
             assert chain.split("]", 1)[1].startswith("scale=")
+
+
+def test_constant_zoom_stills_render_one_frame_and_loop():
+    """#97: a still whose zoom never changes runs zoompan once (d=1) and loops
+    that frame; any segment with a punch keeps the per-frame zoompan."""
+    footage = _commands({}, "horizontal", False, {})[0]
+    chains = [c for c in _split(footage)[1] if "zoompan" in c]
+    static = [c for c in chains if "zoompan=z='1':" in c]
+    moving = [c for c in chains if "zoompan=z='1':" not in c]
+    assert static and moving  # BEATMAP has big hits in some segments only
+    for chain in static:
+        frames = int(re.search(r"loop=loop=(\d+):size=1", chain).group(1)) + 1
+        assert ":d=1:" in chain and frames > 1
+    for chain in moving:
+        assert "loop=" not in chain and ":d=1:" not in chain

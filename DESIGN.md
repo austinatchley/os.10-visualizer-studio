@@ -273,18 +273,30 @@ Text wraps to width using font metrics. Default font: `Arial Bold.ttf`; configur
 
 ### 4.5 Render
 
-Build one `ffmpeg -filter_complex` graph per variant:
+Build one filtergraph per variant, run as two ffmpeg processes joined by a raw rgb24
+pipe (#97):
 
 ```
-[image per segment] → scale (supersample×) cover crop → zoompan (big-hit punches; optional Ken Burns)
+footage stage (ffmpeg #1, stdout = raw rgb24 frames):
+[image/clip per segment] → scale (supersample×) cover crop → zoompan (big-hit punches; optional Ken Burns;
+                            a constant zoom renders one frame and `loop`s it)
 → per-segment eq (color_punch saturation spike) → settb/setpts → xfade chain (beat offsets)
 → texture blend → grade (grade/saturation/vignette/grain/contrast), footage only (#86)
-→ [optional reactive layer clip, FFV1+alpha, drawn per frame in a first pass]
+→ schematic linework PNG overlay → format=rgb24
+
+compositing stage (ffmpeg #2, stdin = the footage):
+→ settb/setpts → [reactive layer clips, FFV1+alpha, drawn per frame in a first pass]
 → HUD PNG overlay (alpha fade-in)
 → global fades → scale=out_range=tv,format=yuv420p
 audio: atrim(window) → loudnorm -14 LUFS → aresample 48k → afade
 encode: libx264 crf 18, preset medium, AAC 192k, +faststart, yuv420p, 30 fps
 ```
+
+FFmpeg 6 runs most of a filtergraph on one thread, so a single process used about 2.6
+of 4 cores; the two stages run concurrently and use about 3.5. The pipe is lossless and
+the compositor restores the footage timebase, so the frames, and the encoded file, are
+byte-identical to the single-process graph (`tests/test_render_pipeline.py`). The split
+sits after the linework overlay because that balances the stages best.
 
 Variants: `16x9` full, `9x16` hook, `1x1` hook. Hooks trim both video and audio to the
 selected window.

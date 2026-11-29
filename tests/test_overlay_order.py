@@ -17,7 +17,7 @@ from PIL import Image
 from vp.aspects import ASPECTS
 from vp.config import resolve_style
 from vp.reactive import ReactiveClip
-from vp.render import RenderAssets, build_command, build_graph, output_size, plan_for, run_ffmpeg
+from vp.render import RenderAssets, build_commands, build_graph, output_size, plan_for, run_ffmpeg
 from vp.track import Track
 
 BEATS = [round(i * 0.5, 4) for i in range(40)]  # 20 s at 120 BPM
@@ -65,7 +65,7 @@ def test_grade_runs_before_every_overlay():
     )
     assets = RenderAssets(hud=root / "hud.png", reactive=clips)
     plan = plan_for(track, BEATMAP, (0.0, 20.0))
-    chains = build_graph(track, plan, BEATMAP, size, assets).filter_complex.split(";")
+    chains = build_graph(track, plan, BEATMAP, size, assets).full_filter.split(";")
 
     first_overlay = next(i for i, c in enumerate(chains) if "overlay=" in c)
     graded = [i for i, c in enumerate(chains) if any(t in c for t in GRADE_TOKENS)]
@@ -90,7 +90,7 @@ def test_hud_pixels_survive_a_heavy_grade(tmp_path):
 
     graph = build_graph(track, plan, BEATMAP, size, RenderAssets(hud=tmp_path / "hud.png"), True)
     out = tmp_path / "out.mp4"
-    run_ffmpeg(build_command(graph, 30, plan.duration, out, preview=True), plan.duration)
+    run_ffmpeg(build_commands(graph, 30, plan.duration, out, preview=True), plan.duration)
 
     frame = tmp_path / "frame.png"
     subprocess.run(

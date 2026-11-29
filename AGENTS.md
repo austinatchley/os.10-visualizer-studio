@@ -65,7 +65,7 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 | `vp/readouts.py` | Readout strip (clock, beat cells, BPM/key, band meters): per-frame state + painter |
 | `vp/schematic.py` | Schematic background: seeded board generation, static linework PNG, per-frame node glows |
 | `vp/music.py` | Pure note naming and key detection from chroma (relative-minor tie-break) |
-| `vp/render.py` | `prepare_assets` (PNGs) → pure `build_graph`/`build_command` → `run_ffmpeg`; variants, preview |
+| `vp/render.py` | `prepare_assets` (PNGs) → pure `build_graph`/`build_commands` (footage + compositing stages) → `run_ffmpeg` (piped); variants, preview |
 | `vp/status.py` | Render fingerprints + `.vp.json` sidecars for idempotency (CLI + UI) |
 | `vp/cli.py` | `analyze`, `inspect`, `render`, `batch`, `init`, `ui` |
 | `vp/ui/` | FastAPI server + static studio (track picker, editor, jobs, A/B) |
@@ -117,10 +117,18 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
   window, beatmap, file identities) into an `<output>.vp.json` sidecar; CLI and UI skip
   only on a match. `--force` overrides. **Bump `status.RENDER_VERSION`** when a code change
   alters rendered output for the same inputs.
+- **Two-stage render.** `build_graph` returns a footage stage (segments, xfades,
+  texture, grade, linework → raw rgb24 on stdout) and a compositing stage (reads it as
+  input 0; reactive layers, HUD, fades, audio, encode); `build_commands` gives both and
+  `run_ffmpeg` pipes them (#97). The split must stay lossless: new footage-side filters go
+  before `[footage]`, overlays after it, and `tests/test_render_pipeline.py` pins
+  pipe == single process and looped constant zoom == per-frame zoompan, frame for frame.
 - **Render graph snapshots.** `tests/snapshots/render_graphs.json` pins the ffmpeg
   command per preset/aspect/feature. An intended graph change: regenerate with
   `UPDATE_SNAPSHOTS=1 pytest tests/test_render_graph.py`, review the diff, and bump
-  `RENDER_VERSION`.
+  `RENDER_VERSION` if the rendered output changes. A pure speedup that leaves the
+  output byte-identical (prove it with frame hashes) keeps the version, so existing
+  renders are not redone (#97).
 - **Preview/jobs.** `render(..., preview=True)` is a short, quarter-res, audio-less clip;
   the UI renders all three aspects side by side, slicing around a real cut so at least
   one transition is visible. `progress=`/`cancel=` support the UI job runner.
