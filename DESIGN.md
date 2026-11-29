@@ -78,7 +78,8 @@ Rules:
     "mode": "auto",
     "target": 45.0,
     "start": null,
-    "end": null
+    "end": null,
+    "count": 1
   },
   "overrides": {
     "bpm": 140,
@@ -202,6 +203,10 @@ Select a short window from the full track:
   the same window.
 - `hook.mode: "full"` disables the hook (render the whole track vertically/square).
 - `overrides.hook` or `--hook START-END` forces an exact window.
+- `hook.count` / `--hooks N` (1–3, #52): keep the top N auto candidates greedily, best
+  first, skipping any that overlap an already chosen window by more than 25% of the
+  shorter one. Hook 1 is the single best window regardless of N, so raising the count
+  never re-renders it. Manual/full windows are single; short tracks may yield fewer.
 
 ### 4.4 Visual system
 
@@ -332,6 +337,7 @@ Behavior:
 
 - `--aspect`: `vertical`, `horizontal`, `square`, or `all` (default: all).
 - `--hook`: `auto` (default), `full` (no trimming), or `START-END` seconds.
+- `--hooks N`: auto hook windows per short aspect (1–3; `_hook1`.. `_hookN` when N > 1).
 - `--force`: re-render even if outputs are current.
 - `--jobs`: tracks rendered concurrently (default 1; ffmpeg is already multithreaded).
 - Batch isolates failures, prints a `rendered n/m` summary, exits non-zero if any failed.
@@ -463,7 +469,8 @@ visualizer-pipeline/
   ramps, choosing a clip's in-point, and clip management in the studio.
 - **D5 — Text.** Title + artist + handle; bundled OFL faces with `font`/`meta_font`,
   `text_case`, `tracking`, and `line_spacing`. `title_font` remains a path override.
-- **D6 — Naming.** `<id>_16x9.mp4`, `<id>_9x16_hook.mp4`, `<id>_1x1_hook.mp4`, where
+- **D6 — Naming.** `<id>_16x9.mp4`, `<id>_9x16_hook.mp4`, `<id>_1x1_hook.mp4`
+  (`_hook1`, `_hook2`, ... when `hook.count` > 1, #52), where
   `<id>` is the track folder name (#42; originally a title slug, which collided on
   duplicate titles and moved outputs on rename). Titles are display-only.
 - **D7 — Tempo override.** `overrides.bpm` + `tempo_multiplier` + `--bpm`.
@@ -540,7 +547,9 @@ visualizer-pipeline/
 - **Post-M5 — Render speed (#97):** two piped ffmpeg stages and looped constant-zoom
   stills (§4.5); a 90 s 16:9 render on 4 cores went from 287 s to 220 s, output
   byte-identical.
-- **Next, in order:** multiple hook windows (#52), the posting kit (#53), studio clip
+- **Post-M5 — Multiple hooks (#52):** `hook.count` / `--hooks N` renders the top N
+  auto windows (at most 25% overlap) as `_hook1`..`_hookN`; hook 1 never moves (§4.3).
+- **Next, in order:** the posting kit (#53), studio clip
   management (#105), render speed part 2 (#108; pixel-changing, needs review on real
   beats), clip in-points and speed ramps (#109), and section detection (#11; the
   regression tracks show the intro → verse change gets no cut).

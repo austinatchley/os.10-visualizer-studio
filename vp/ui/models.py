@@ -142,6 +142,7 @@ class Hook(BaseModel):
     target: float
     start: float | None
     end: float | None
+    count: int
 
 
 class TrackDetail(BaseModel):

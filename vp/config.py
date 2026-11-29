@@ -329,6 +329,7 @@ DEFAULT_HOOK = {
     "target": 45.0,
     "start": None,
     "end": None,
+    "count": 1,
 }
 
 DEFAULT_OVERRIDES = {
@@ -340,6 +341,7 @@ DEFAULT_OVERRIDES = {
 
 HOOK_MIN = 30.0
 HOOK_MAX = 60.0
+HOOK_COUNT_MAX = 3
 
 _STYLE_KEYS = set(DEFAULT_STYLE)
 _HOOK_KEYS = set(DEFAULT_HOOK)
@@ -537,11 +539,19 @@ def resolve_hook(
     if duration is not None:
         target = min(target, float(duration))
 
+    count = hook["count"]
+    if isinstance(count, bool) or not isinstance(count, int | float) or count != int(count):
+        raise ValueError(f"hook count must be a whole number, got {count!r}")
+    count = int(count)
+    if not 1 <= count <= HOOK_COUNT_MAX:
+        raise ValueError(f"hook count must be 1-{HOOK_COUNT_MAX}, got {count}")
+
     return {
         "mode": hook["mode"],
         "target": target,
         "start": start,
         "end": end,
+        "count": count,
     }
 
 

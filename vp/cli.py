@@ -13,7 +13,7 @@ from .aspects import ASPECTS
 from .clips import playable
 from .config import STYLE_FIELDS, preset_names
 from .manifest import IMAGES_DIRNAME, discover_tracks, manifest_path, write_manifest
-from .plan import plan_timeline
+from .plan import plan_timeline, select_hooks
 from .render import plan_variants, render
 from .status import is_current, render_fingerprint
 from .track import load_track
@@ -72,6 +72,13 @@ def _add_style_args(p: argparse.ArgumentParser) -> None:
 
 def _add_hook_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--hook", default=None, help="auto | full | START-END (seconds)")
+    p.add_argument(
+        "--hooks",
+        type=int,
+        dest="hook_count",
+        metavar="N",
+        help="auto hook windows per short aspect (1-3); N>1 names them _hook1.._hookN",
+    )
     p.add_argument("--bpm", type=float)
     p.add_argument("--tempo-multiplier", type=float, dest="tempo_multiplier")
 
@@ -108,6 +115,8 @@ def _hook_flags(value: str | None) -> dict:
 def _flags(args: argparse.Namespace) -> dict:
     flags = _style_overrides(args)
     flags.update(_hook_flags(getattr(args, "hook", None)))
+    if getattr(args, "hook_count", None) is not None:
+        flags["count"] = args.hook_count
     if getattr(args, "bpm", None) is not None:
         flags["bpm"] = args.bpm
     if getattr(args, "tempo_multiplier", None) is not None:
@@ -191,13 +200,26 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
     if track.clips:
         media += f"  clips: {len(track.clips)}"
     print(f"  preset: {style['preset']}  fps: {style['fps']}  {media}")
-    print(f"  hook: {track.hook['mode']}  target: {track.hook['target']:.0f}s")
+    hook = track.hook
+    line = f"  hook: {hook['mode']}  target: {hook['target']:.0f}s"
+    if hook["mode"] == "auto":
+        line += f"  count: {hook['count']}"
+    print(line)
+    windows = select_hooks(beatmap, hook)
+    for index, window in enumerate(windows, start=1):
+        score = "" if window.score is None else f"  score {window.score:.3f}"
+        print(f"    #{index}  {window.start:7.2f}-{window.end:.2f}s{score}")
+    if hook["mode"] == "auto" and len(windows) < hook["count"]:
+        print("    (track too short for more non-overlapping windows)")
 
     for variant in variants:
         plan = plan_timeline(
             beatmap, variant.window, track.media_kinds, track.style, track.overrides
         )
-        kind = "hook" if variant.is_hook else "full"
+        kind = "full"
+        if variant.is_hook:
+            numbered = sum(v.aspect.key == variant.aspect.key for v in variants) > 1
+            kind = f"hook {variant.hook_index}" if numbered else "hook"
         print(
             f"\n  {variant.aspect.label} ({kind}) "
             f"{variant.window[0]:.2f}-{variant.window[1]:.2f}s "

@@ -158,6 +158,15 @@ def test_hook_target_clamped():
     assert resolve_hook({"target": 1})["target"] == 30.0
 
 
+def test_hook_count_defaults_and_validates():
+    assert resolve_hook()["count"] == 1
+    assert resolve_hook({"count": 3})["count"] == 3
+    assert resolve_hook({"count": 1}, flags={"count": 2})["count"] == 2
+    for bad in (0, 4, 1.5, "2", True):
+        with pytest.raises(ValueError, match="hook count"):
+            resolve_hook({"count": bad})
+
+
 def test_hook_target_limited_by_duration():
     assert resolve_hook(duration=20)["target"] == 20.0
 

@@ -309,6 +309,8 @@ export interface components {
             start: number | null;
             /** End */
             end: number | null;
+            /** Count */
+            count: number;
         };
         /** ImageNamesPayload */
         ImageNamesPayload: {

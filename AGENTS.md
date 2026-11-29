@@ -93,6 +93,9 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
   `RETIRED_STYLE_KEYS`.
 - **Aspects.** 16:9 is always full-length; 9:16 and 1:1 use hooks. Hooks are 30–60 s
   (default 45) and auto-scored; short tracks render full and omit the `_hook` suffix.
+  `hook.count` > 1 (`--hooks N`) renders the top N windows (≤25% overlap) as
+  `_hook1`..`_hookN`; hook 1 never depends on N, and a count of 1 keeps the plain `_hook`
+  name. `render.window_for` (studio previews/exports) is always hook 1.
 - **Audio.** `loudnorm -14 LUFS`, true peak -1.5 dBTP, then `aresample=48000`. AAC 192k.
   The 48 kHz choice is the video-deliverable convention, not a quality requirement.
 - **Video.** H.264 CRF 18, 30 fps, `yuv420p` with TV range (`scale=out_range=tv`),
@@ -166,12 +169,11 @@ the grade (#86), the waveform removal (#87), the data-HUD default (#88), the rea
 (#82), the schematic background (#83), and video clips as timeline segments (#14).
 
 Since then: full renders ~23% faster with byte-identical output (#97: two piped ffmpeg
-stages, looped constant-zoom stills).
+stages, looped constant-zoom stills), and multiple hook windows per track (#52).
 
-Next, in order: multiple hook windows (#52), the posting kit (#53), studio clip
-management (#105), render speed part 2 (#108: changes that alter pixels, so each needs
-review on real beats), clip in-points and speed ramps (#109), and section detection
-(#11).
+Next, in order: the posting kit (#53), studio clip management (#105), render speed
+part 2 (#108: changes that alter pixels, so each needs review on real beats), clip
+in-points and speed ramps (#109), and section detection (#11).
 
 Features stop for the user's review before merging. Test on the user's real beats as
 well as the synthetic regression tracks: copy them into the track folder layout under
