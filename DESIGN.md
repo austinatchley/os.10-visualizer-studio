@@ -524,7 +524,7 @@ visualizer-pipeline/
   fog), a Pillow `VGM` watermark (bundled Anton, `watermark` + `watermark_*` keys), and
   `show_title` to compose or suppress the standard HUD; all overlay options are UI
   toggles/dropdowns. Soft-blend watermark variant and standalone grade keys are deferred.
-- **M5 — Data-HUD (epic #80, in progress):** the reactive data-HUD becomes the
+- **M5 — Data-HUD (epic #80, done):** the reactive data-HUD becomes the
   *default* experience: a track rendered with no options set should be ready to post for
   most beats, and knobs remain only for tuning. Images and clips set the mood
   underneath; most of the motion comes from music-reactive overlay layers drawn per
@@ -537,5 +537,6 @@ visualizer-pipeline/
   each with a `show_*` toggle, in bundled JetBrains Mono; the schematic background
   (#83): seeded circuit linework with nodes pulsing on bands and downbeats; video clips
   as timeline segments (#14, see D4).
-  After the epic: multiple hook windows (#52), the posting kit (#53), and section
-  detection (#11; the regression tracks show the intro → verse change gets no cut).
+- **Next (post-M5), in order:** multiple hook windows (#52), the posting kit (#53),
+  studio clip management (#105), render speed (#97), and section detection (#11; the
+  regression tracks show the intro → verse change gets no cut).
