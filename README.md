@@ -108,7 +108,8 @@ Everything is optional. Only include what differs from the defaults.
     "mode": "auto",
     "target": 45.0,
     "start": null,
-    "end": null
+    "end": null,
+    "count": 1
   },
   "overrides": {
     "bpm": 140,
@@ -242,6 +243,10 @@ Vertical and square exports are short excerpts; horizontal is always the full tr
 - `mode: "full"` disables trimming (vertical/square become full-length).
 - `start`/`end` (or `overrides.hook`, or `--hook START-END`) force an exact window.
 - Tracks shorter than the target render full-length; their filenames omit `_hook`.
+- `count` (1–3, default 1; or `--hooks N`) renders the top N auto windows per short
+  aspect, best first, as `_hook1`, `_hook2`, ... Windows overlap by at most 25%;
+  a track too short for N such windows renders fewer. Hook 1 is the same window
+  whatever the count. `vp inspect` lists every window with its score.
 
 ### Overrides
 
@@ -257,7 +262,7 @@ Precedence: defaults → preset → `track.json.style` → CLI flags.
 ```bash
 vp init    <track>                     # scaffold folder, images/, track.json
 vp analyze <track> [--bpm N] [--tempo-multiplier 0.5|1|2]
-vp inspect <track>                     # print style, hook window, cuts, outputs
+vp inspect <track>                     # print style, hook windows + scores, cuts, outputs
 vp render  <track> [options]           # render one track
 vp batch   <root>  [options]           # render every track folder under root
 vp ui      [options]                   # launch the local web studio (dark theme)
@@ -270,6 +275,7 @@ Common options for `inspect`, `render`, and `batch`:
 --out DIR                                 output root (default: out/)
 --handle @name
 --hook auto|full|START-END
+--hooks N                                 auto hook windows per short aspect (1-3)
 --bpm N  --tempo-multiplier 0.5|1|2
 ```
 
@@ -349,6 +355,9 @@ out/<id>/
   <id>_1x1_hook.mp4    # 30–60s excerpt
 ```
 
+With `hook.count` > 1 the short exports are numbered best first:
+`<id>_9x16_hook1.mp4`, `<id>_9x16_hook2.mp4`, ... (same for `1x1`).
+
 If a track is shorter than the hook target, vertical/square render full-length as
 `<id>_9x16.mp4` / `<id>_1x1.mp4`. `<id>` is the track's folder name, so two tracks with
 the same title never collide and renaming a title keeps its outputs. A custom `--out`
@@ -411,7 +420,6 @@ got ~23% faster with identical output (#97). CI installs
 Open work is tracked in
 [issues](https://github.com/austinatchley/visualizer-pipeline/issues):
 
-- #52 multiple hook windows per track
 - #53 posting kit (thumbnails + post metadata)
 - #105 studio clip management
 - #108 render speed, part 2

@@ -301,13 +301,40 @@ def _index_of(values: list[float], target: float) -> int | None:
     return None
 
 
-def select_hook(beatmap: dict, hook: dict) -> tuple[float, float]:
-    """Choose the short-form window for vertical/square exports."""
+HOOK_MAX_OVERLAP = 0.25  # extra hooks may share at most this fraction of the shorter window
+
+
+@dataclass(frozen=True)
+class HookWindow:
+    start: float
+    end: float
+    score: float | None = None  # None for manual/full windows (nothing was scored)
+
+    @property
+    def window(self) -> tuple[float, float]:
+        return (self.start, self.end)
+
+
+def _overlap_fraction(a: tuple[float, float], b: tuple[float, float]) -> float:
+    shared = min(a[1], b[1]) - max(a[0], b[0])
+    shorter = min(a[1] - a[0], b[1] - b[0])
+    return max(0.0, shared) / shorter if shorter > 0 else 1.0
+
+
+def select_hooks(beatmap: dict, hook: dict) -> list[HookWindow]:
+    """Choose up to `hook["count"]` short-form windows, best first (#52).
+
+    Auto mode scores every downbeat-aligned candidate and keeps the best ones
+    greedily, skipping any that overlap an already chosen window by more than
+    HOOK_MAX_OVERLAP. The first window is always the single best one, whatever
+    the count, so asking for more hooks never moves hook 1. Manual and full
+    windows are single by definition; a short track may yield fewer windows
+    than asked for."""
     duration = float(beatmap.get("duration") or 0.0)
     mode = hook.get("mode", "auto")
 
     if mode == "full":
-        return (0.0, duration)
+        return [HookWindow(0.0, duration)]
 
     if mode == "manual":
         start = float(hook["start"])
@@ -316,17 +343,37 @@ def select_hook(beatmap: dict, hook: dict) -> tuple[float, float]:
             raise ValueError("hook must satisfy 0 <= start < end")
         if end > duration + 1e-6:
             raise ValueError(f"hook end {end:.2f}s is past the track ({duration:.2f}s)")
-        return (start, end)
+        return [HookWindow(start, end)]
 
     target = min(float(hook.get("target", 45.0)), duration)
     if duration <= 0 or target >= duration - 1e-6:
-        return (0.0, duration)
+        return [HookWindow(0.0, duration)]
 
     beats = [float(b) for b in beatmap.get("beats") or []]
     if not beats:
-        return (0.0, target)
+        return [HookWindow(0.0, target)]
 
+    count = max(1, int(hook.get("count", 1)))
     downbeats = [float(b) for b in beatmap.get("downbeats") or beats[::4]]
+    intervals = np.diff(beats)
+    tolerance = 2.0 * float(np.median(intervals)) if len(intervals) else 1.0
+
+    chosen: list[HookWindow] = []
+    for score, start in _score_hook_starts(beatmap, beats, downbeats, duration, target):
+        window = _hook_end(start, target, duration, downbeats, tolerance)
+        if any(_overlap_fraction(window, c.window) > HOOK_MAX_OVERLAP + 1e-9 for c in chosen):
+            continue
+        chosen.append(HookWindow(window[0], window[1], round(score, 4)))
+        if len(chosen) == count:
+            break
+    return chosen
+
+
+def _score_hook_starts(
+    beatmap: dict, beats: list[float], downbeats: list[float], duration: float, target: float
+) -> list[tuple[float, float]]:
+    """(score, start) for every candidate start, best first; ties go to the
+    earlier start."""
     energy = list(beatmap.get("beat_energy") or [])
     novelty = list(beatmap.get("onset_novelty") or [])
     bar_energy = list(beatmap.get("bar_energy") or [])
@@ -341,7 +388,7 @@ def select_hook(beatmap: dict, hook: dict) -> tuple[float, float]:
         index = max(range(limit), key=lambda i: energy[i])
         max_energy_time = beats[index]
 
-    best: tuple[float, float] | None = None
+    scored: list[tuple[float, float]] = []
     for start in starts:
         end = start + target
         score = _mean_in(energy, beats, start, end)
@@ -358,21 +405,29 @@ def select_hook(beatmap: dict, hook: dict) -> tuple[float, float]:
             score += 0.3
         if start < 0.08 * duration:
             score -= 0.15
+        scored.append((score, float(start)))
 
-        if best is None or score > best[0] + 1e-12:
-            best = (score, start)
+    # Best first; near-equal scores (float noise) go to the earlier start, as the
+    # single-hook selector always did.
+    return sorted(scored, key=lambda item: (-round(item[0], 9), item[1]))
 
-    start = float(best[1])
+
+def _hook_end(
+    start: float, target: float, duration: float, downbeats: list[float], tolerance: float
+) -> tuple[float, float]:
+    """End the window on the downbeat nearest `start + target` when that keeps
+    it inside 30-60 s."""
     ideal_end = start + target
     end = min(duration, ideal_end)
-
-    intervals = np.diff(beats)
-    tolerance = 2.0 * float(np.median(intervals)) if len(intervals) else 1.0
     near = min(downbeats, key=lambda d: abs(d - ideal_end))
     if abs(near - ideal_end) <= tolerance and 30.0 - 1e-6 <= near - start <= 60.0 + 1e-6:
         end = min(duration, near)
-
     return (start, float(end))
+
+
+def select_hook(beatmap: dict, hook: dict) -> tuple[float, float]:
+    """The best short-form window for vertical/square exports."""
+    return select_hooks(beatmap, hook)[0].window
 
 
 PREVIEW_LEAD = 1.5

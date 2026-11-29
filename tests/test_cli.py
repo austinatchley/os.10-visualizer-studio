@@ -40,6 +40,18 @@ def test_inspect_prints_plan(capsys):
     assert "1x1 (hook)" in out
 
 
+def test_inspect_lists_multiple_hooks(capsys):
+    _require(LONG)
+    assert main(["inspect", str(LONG), "--hooks", "2"]) == 0
+    out = capsys.readouterr().out
+    assert "count: 2" in out
+    assert "#1" in out and "#2" in out and "score" in out
+    assert "9x16 (hook 1)" in out and "9x16 (hook 2)" in out
+    assert "1x1 (hook 2)" in out
+    assert "a_landscape_9x16_hook2.mp4" in out
+    assert "_hook.mp4" not in out
+
+
 def test_render_is_idempotent(tmp_path, capsys):
     _require(SHORT)
     args = ["render", str(SHORT), "--aspect", "vertical", "--out", str(tmp_path)]

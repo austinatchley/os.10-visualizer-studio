@@ -17,7 +17,17 @@ from .aspects import ASPECTS, Aspect
 from .clips import playable
 from .fonts import style_faces
 from .hud import VgmConfig, build_hud, build_vgm_overlay
-from .plan import VIDEO, Plan, big_hits, full_window, plan_timeline, preview_slice, select_hook
+from .plan import (
+    VIDEO,
+    HookWindow,
+    Plan,
+    big_hits,
+    full_window,
+    plan_timeline,
+    preview_slice,
+    select_hook,
+    select_hooks,
+)
 from .reactive import (
     ReactiveCancelled,
     ReactiveClip,
@@ -192,6 +202,8 @@ class Variant:
     window: tuple[float, float]
     is_hook: bool
     path: Path
+    hook: HookWindow | None = None  # the scored window behind a short-aspect variant
+    hook_index: int = 1  # 1-based rank among the track's hook windows (#52)
 
 
 def window_for(track: Track, beatmap: dict, aspect: Aspect) -> tuple[float, float]:
@@ -756,21 +768,37 @@ def render(
 
 
 def plan_variants(track: Track, beatmap: dict, out_dir: Path, aspects: list[str]) -> list[Variant]:
+    """One variant per aspect, except that 9:16 and 1:1 get one per hook window
+    when `hook.count` > 1 (`_hook1`, `_hook2`, ...). A single hook keeps the
+    plain `_hook` name; a window spanning the whole track drops the suffix."""
     duration = float(beatmap["duration"])
+    hooks: list[HookWindow] | None = None
     variants: list[Variant] = []
     for key in aspects:
         aspect = ASPECTS[key]
-        window = window_for(track, beatmap, aspect)
-        is_hook = abs(window[0]) > 1e-6 or abs(window[1] - duration) > 1e-6
-        label = f"{aspect.label}_hook" if is_hook else aspect.label
-        variants.append(
-            Variant(
-                aspect=aspect,
-                window=window,
-                is_hook=is_hook,
-                path=out_dir / f"{track.id}_{label}.mp4",
+        if aspect.kind == "horizontal":
+            windows = [HookWindow(*full_window(duration))]
+        else:
+            if hooks is None:
+                hooks = select_hooks(beatmap, track.hook)
+            windows = hooks
+        numbered = len(windows) > 1
+        for index, hook in enumerate(windows, start=1):
+            window = hook.window
+            is_hook = abs(window[0]) > 1e-6 or abs(window[1] - duration) > 1e-6
+            label = aspect.label
+            if is_hook:
+                label += f"_hook{index}" if numbered else "_hook"
+            variants.append(
+                Variant(
+                    aspect=aspect,
+                    window=window,
+                    is_hook=is_hook,
+                    path=out_dir / f"{track.id}_{label}.mp4",
+                    hook=None if aspect.kind == "horizontal" else hook,
+                    hook_index=index,
+                )
             )
-        )
     return variants
 
 

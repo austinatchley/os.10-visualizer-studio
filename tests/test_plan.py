@@ -1,6 +1,14 @@
 import pytest
 
-from vp.plan import full_window, plan_timeline, preview_slice, select_hook, slice_plan
+from vp.plan import (
+    HOOK_MAX_OVERLAP,
+    full_window,
+    plan_timeline,
+    preview_slice,
+    select_hook,
+    select_hooks,
+    slice_plan,
+)
 
 STYLE = {"beats_per_cut": 8, "crossfade": 0.35}
 
@@ -103,8 +111,8 @@ def test_window_rebases_times():
     assert plan.duration == pytest.approx(10.0)
 
 
-def hook(mode="auto", target=45.0, start=None, end=None):
-    return {"mode": mode, "target": target, "start": start, "end": end}
+def hook(mode="auto", target=45.0, start=None, end=None, count=1):
+    return {"mode": mode, "target": target, "start": start, "end": end, "count": count}
 
 
 def test_select_hook_full_mode():
@@ -149,6 +157,44 @@ def test_select_hook_end_snaps_to_downbeat():
     beatmap = make_beatmap(duration=120)
     _, end = select_hook(beatmap, hook(target=45))
     assert any(abs(d - end) < 1e-6 for d in beatmap["downbeats"])
+
+
+def _overlap(a, b):
+    shared = min(a.end, b.end) - max(a.start, b.start)
+    return max(0.0, shared) / min(a.end - a.start, b.end - b.start)
+
+
+def test_select_hooks_returns_count_without_heavy_overlap():
+    beatmap = make_beatmap(duration=180, energy=[(i % 37) / 37 for i in range(360)])
+    windows = select_hooks(beatmap, hook(count=3))
+    assert len(windows) == 3
+    for i, a in enumerate(windows):
+        assert 30 <= a.end - a.start <= 60
+        for b in windows[i + 1 :]:
+            assert _overlap(a, b) <= HOOK_MAX_OVERLAP + 1e-9
+    scores = [w.score for w in windows]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_select_hooks_first_window_ignores_count():
+    """Asking for more hooks never moves hook 1 (existing `_hook` renders stay valid)."""
+    beatmap = make_beatmap(duration=150, energy=[0.1] * 120 + [0.9] * 60 + [0.4] * 120)
+    best = select_hook(beatmap, hook())
+    for count in (1, 2, 3):
+        assert select_hooks(beatmap, hook(count=count))[0].window == best
+
+
+def test_select_hooks_short_track_yields_fewer():
+    windows = select_hooks(make_beatmap(duration=70), hook(target=45, count=3))
+    assert len(windows) == 1
+
+
+def test_select_hooks_manual_and_full_are_single_and_unscored():
+    beatmap = make_beatmap(duration=120)
+    manual = select_hooks(beatmap, hook(mode="manual", start=10, end=50, count=3))
+    assert [(w.window, w.score) for w in manual] == [((10.0, 50.0), None)]
+    full = select_hooks(beatmap, hook(mode="full", count=3))
+    assert [(w.window, w.score) for w in full] == [((0.0, 120.0), None)]
 
 
 def test_slice_plan_preserves_cuts_and_images():
