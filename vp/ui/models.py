@@ -102,8 +102,22 @@ class AspectInfo(BaseModel):
     kind: str
 
 
+class StudioField(BaseModel):
+    key: str
+    label: str
+
+
+class StudioSection(BaseModel):
+    """One group of studio controls; `advanced` sections start collapsed (#113)."""
+
+    title: str
+    advanced: bool
+    fields: list[StudioField]
+
+
 class BootData(BaseModel):
     fields: dict[str, StyleFieldSpec]
+    layout: list[StudioSection]
     defaults: Style
     presets: list[str]
     textures: list[TextureEntry]

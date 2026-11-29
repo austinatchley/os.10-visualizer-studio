@@ -767,6 +767,13 @@
             "type": "object",
             "title": "Fields"
           },
+          "layout": {
+            "items": {
+              "$ref": "#/components/schemas/StudioSection"
+            },
+            "type": "array",
+            "title": "Layout"
+          },
           "defaults": {
             "$ref": "#/components/schemas/Style"
           },
@@ -795,6 +802,7 @@
         "type": "object",
         "required": [
           "fields",
+          "layout",
           "defaults",
           "presets",
           "textures",
@@ -1279,6 +1287,51 @@
           "style"
         ],
         "title": "RenderPayload"
+      },
+      "StudioField": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "StudioField"
+      },
+      "StudioSection": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "advanced": {
+            "type": "boolean",
+            "title": "Advanced"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/StudioField"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "advanced",
+          "fields"
+        ],
+        "title": "StudioSection",
+        "description": "One group of studio controls; `advanced` sections start collapsed (#113)."
       },
       "Style": {
         "properties": {

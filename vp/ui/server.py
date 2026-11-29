@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 from ..analyze import load_beatmap
 from ..aspects import ASPECTS
-from ..config import DEFAULT_STYLE, STYLE_FIELDS, preset_names, resolve_style
+from ..config import DEFAULT_STYLE, STUDIO_LAYOUT, STYLE_FIELDS, preset_names, resolve_style
 from ..manifest import (
     AUDIO_EXTS,
     IMAGE_EXTS,
@@ -300,6 +300,14 @@ def create_app(
     def boot():
         return {
             "fields": STYLE_FIELDS,
+            "layout": [
+                {
+                    "title": section["title"],
+                    "advanced": section["advanced"],
+                    "fields": [{"key": k, "label": label} for k, label in section["fields"]],
+                }
+                for section in STUDIO_LAYOUT
+            ],
             "defaults": DEFAULT_STYLE,
             "presets": preset_names(),
             "textures": texture_library(app.state.textures),

@@ -137,6 +137,40 @@ def test_boot_fields_include_vgm(client):
     assert data["fields"]["show_title"]["type"] == "bool"
 
 
+def test_studio_layout_places_every_style_key_once():
+    from vp.config import STUDIO_HIDDEN, STUDIO_LAYOUT
+
+    placed = [key for section in STUDIO_LAYOUT for key, _ in section["fields"]]
+    assert len(placed) == len(set(placed))
+    assert not set(placed) & STUDIO_HIDDEN
+    assert set(placed) | STUDIO_HIDDEN == set(STYLE_FIELDS)
+
+
+def test_boot_layout(client):
+    layout = client.get("/api/boot").json()["layout"]
+    core = [f["key"] for s in layout if not s["advanced"] for f in s["fields"]]
+    assert core[:3] == ["preset", "beats_per_cut", "crossfade"]
+    assert "watermark_x" not in {f["key"] for s in layout for f in s["fields"]}
+    assert all(f["label"] for s in layout for f in s["fields"])
+    assert any(s["advanced"] for s in layout)
+
+
+def test_studio_save_keeps_hidden_keys(client):
+    """A key with no studio control (#113) survives a studio edit: the editor
+    posts the whole resolved style it loaded."""
+    manifest_path = Path(client.app.state.root) / "demo_track" / "track.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["style"] = {"zoom": 0.3, "watermark_x": 0.4}
+    manifest_path.write_text(json.dumps(manifest))
+
+    style = client.get("/api/tracks/demo_track").json()["style"]
+    style["beats_per_cut"] = 4  # a visible control changes
+    res = client.post("/api/tracks/demo_track/style", json={"style": style})
+    assert res.status_code == 200, res.text
+    saved = json.loads(manifest_path.read_text())["style"]
+    assert saved == {"zoom": 0.3, "watermark_x": 0.4, "beats_per_cut": 4}
+
+
 def test_list_and_detail(client):
     tracks = client.get("/api/tracks").json()
     assert len(tracks) == 1

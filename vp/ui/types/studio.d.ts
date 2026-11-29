@@ -59,10 +59,6 @@ interface StudioState {
   model: Style;
   jobRows?: Record<string, JobRow>;
   dropFiles: File[];
-  cmpA?: Style;
-  cmpB?: Style;
-  cmpIds?: string[];
-  cmpTimer?: ReturnType<typeof setInterval>;
 }
 
 /** The toast element keeps its hide timer on itself. */
