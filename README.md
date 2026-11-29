@@ -404,7 +404,8 @@ v1 plus os.10.vs, the post-v1 studio, are shipped, including the `vgm` preset
 (#38/#39), film color grading (`saturation`/`grade`, #20), beat-reactive `color_punch`
 (#21), the web studio render jobs / A-B / drag-and-drop builder (#23/#24), and autosave
 (#25). The data-HUD epic (#80) made the reactive data-HUD the default look: spectrum,
-readouts, schematic background, and video clips as timeline segments (#14). CI installs
+readouts, schematic background, and video clips as timeline segments (#14). Full renders
+got ~23% faster with identical output (#97). CI installs
 `.[dev,ui]`, generates fixtures, and runs the full suite.
 
 Open work is tracked in
@@ -413,6 +414,7 @@ Open work is tracked in
 - #52 multiple hook windows per track
 - #53 posting kit (thumbnails + post metadata)
 - #105 studio clip management
-- #97 render speed
+- #108 render speed, part 2
+- #109 clip in-points and speed ramps
 - #11 advanced section/phrase detection
 - #29 frontend componentization (Lit)
