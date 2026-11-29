@@ -232,22 +232,6 @@ body {
   border-radius: 6px;
 }
 
-.compare-aspect {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.78rem;
-  color: var(--dim);
-}
-
-.compare-aspect select {
-  background: var(--panel-2);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.3rem 0.4rem;
-}
-
 @media (max-width: 980px) {
   .preview-grid { grid-template-columns: 1fr; }
   .preview-cell video { height: auto; max-height: 320px; }
@@ -264,10 +248,24 @@ video {
 
 h3 { margin: 1.2rem 0 0.6rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); }
 
+.control-group h4 {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+.control-group:first-child h4 { margin-top: 0.2rem; }
+
+.advanced { margin-top: 1.2rem; border-top: 1px solid var(--border); padding-top: 0.8rem; }
+.advanced summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--dim); }
+.advanced summary:hover { color: var(--text); }
+
 .controls {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 0.7rem;
+  align-items: start;
 }
 
 .control {
@@ -285,7 +283,6 @@ h3 { margin: 1.2rem 0 0.6rem; font-size: 0.85rem; text-transform: uppercase; let
 }
 
 .control label { font-size: 0.8rem; font-weight: 600; }
-.control .hint { font-size: 0.72rem; color: var(--dim); margin-left: 0.4rem; font-weight: 400; }
 .control output { font-variant-numeric: tabular-nums; font-size: 0.8rem; color: var(--accent); min-width: 3.5em; text-align: right; }
 
 .control select,
@@ -328,15 +325,7 @@ h3 { margin: 1.2rem 0 0.6rem; font-size: 0.85rem; text-transform: uppercase; let
 .empty { text-align: center; margin-top: 3rem; color: var(--dim); }
 .hidden { display: none; }
 
-.render-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.8rem;
-  align-items: center;
-  margin-bottom: 0.8rem;
-}
-
-.render-buttons, .compare-buttons { display: flex; gap: 0.5rem; align-items: center; }
+.render-head { display: flex; align-items: center; justify-content: space-between; }
 
 .jobs { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
 
@@ -362,9 +351,6 @@ h3 { margin: 1.2rem 0 0.6rem; font-size: 0.85rem; text-transform: uppercase; let
 .job video { margin-top: 0.5rem; }
 .job .job-video video { width: 100%; max-width: 520px; background: #000; border-radius: 6px; }
 
-.compare { display: flex; gap: 1rem; margin-top: 1rem; }
-.compare-col { flex: 1; min-width: 0; }
-.compare-col video { width: 100%; max-height: 360px; }
 
 .toast {
   position: fixed;

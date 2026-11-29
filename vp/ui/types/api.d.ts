@@ -263,6 +263,8 @@ export interface components {
             fields: {
                 [key: string]: components["schemas"]["StyleFieldSpec"];
             };
+            /** Layout */
+            layout: components["schemas"]["StudioSection"][];
             defaults: components["schemas"]["Style"];
             /** Presets */
             presets: string[];
@@ -429,6 +431,25 @@ export interface components {
              * @default false
              */
             preview: boolean;
+        };
+        /** StudioField */
+        StudioField: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * StudioSection
+         * @description One group of studio controls; `advanced` sections start collapsed (#113).
+         */
+        StudioSection: {
+            /** Title */
+            title: string;
+            /** Advanced */
+            advanced: boolean;
+            /** Fields */
+            fields: components["schemas"]["StudioField"][];
         };
         /**
          * Style

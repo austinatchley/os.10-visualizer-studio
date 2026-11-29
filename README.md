@@ -317,13 +317,18 @@ vp ui --tracks tracks      # opens os.10.vs in the browser
 
 The studio has a track picker, a **New Project** dialog that scaffolds a track from
 dragged-in (or browsed) audio + images (validated against the same extensions as the
-CLI), a style panel whose controls are generated from the same `STYLE_FIELDS` schema
-that validates config (so new style keys appear automatically), three-up previews for
+CLI), a style panel built from the same `STYLE_FIELDS` schema that validates config
+and laid out by `config.STUDIO_LAYOUT` (Cuts, Text, Layers and Look up front; fades,
+typography details, grade numbers, punches and layer geometry under a collapsed
+**Advanced**), three-up previews for
 9:16 / 1:1 / 16:9 (a 4 s slice around a cut, quarter-resolution, audio-less), and
 **autosave**: style edits persist to `track.json` ~1 s after you stop tweaking (validated
 through the same `resolve_style` path, so an invalid value never reaches disk), with a
 **Reset to preset** action to discard changes. Textures are selected from the
-`textures/` library instead of typing a path.
+`textures/` library instead of typing a path. A few keys have no studio control
+(`config.STUDIO_HIDDEN`: `title_font`, `fps`, `supersample`, `zoom`, `texture_blend`,
+and the watermark font/opacity/size/stroke/position); set them in `track.json`, a
+preset, or with CLI flags. Studio edits keep whatever values they already have.
 
 An existing track's **Images** strip lives at the top of the track view: add images from
 disk, drag cards to reorder them (the order is written back to `track.json`), or remove a
@@ -335,10 +340,8 @@ cancelled first.
 
 Full renders run as background **jobs** with live progress (streamed from ffmpeg), an
 up-to-date skip that matches the CLI's idempotency exactly, per-job cancel for queued and
-running renders, and in-browser playback of finished videos. The **Compare A/B** flow
-snapshots two styles and renders a short preview clip of each side by side. A/B clips go
-to `out/preview/<id>_<aspect>_<fingerprint>.mp4` (the newest 8 per track and aspect are
-kept), so comparing never overwrites the real exports in `out/<id>/`.
+running renders, and in-browser playback of finished videos. **Export** queues all three
+aspects (9:16 and 1:1 hooks first, then the full 16:9); exports run one at a time.
 
 ## Outputs
 

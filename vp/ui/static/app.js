@@ -114,17 +114,20 @@ function playVideo(video, src) {
 }
 
 /**
- * One editor control for a style key, built from its STYLE_FIELDS spec.
+ * One editor control for a style key, built from its STYLE_FIELDS spec. The
+ * spec's help text is the tooltip; the label comes from the studio layout.
  * @param {string} key
  * @param {StyleFieldSpec} spec
  * @param {StyleValue} value
+ * @param {string} label
  * @returns {HTMLDivElement}
  */
-function makeControl(key, spec, value) {
+function makeControl(key, spec, value, label) {
   const el = document.createElement("div");
   el.className = "control";
-  const hint = spec.help ? `<span class="hint">${spec.help}</span>` : "";
-  el.innerHTML = `<header><label>${key}${hint}</label><output></output></header>`;
+  el.title = spec.help;
+  el.dataset.key = key;
+  el.innerHTML = `<header><label>${label}</label><output></output></header>`;
   const out = pick(el, "output");
   /** @param {StyleValue} v */
   const onChange = (v) => {
@@ -135,7 +138,7 @@ function makeControl(key, spec, value) {
   };
 
   if (spec.type === "bool") {
-    el.innerHTML = `<div class="row"><label>${key}${hint}</label><input type="checkbox"></div>`;
+    el.innerHTML = `<div class="row"><label>${label}</label><input type="checkbox"></div>`;
     /** @type {HTMLInputElement} */
     const cb = pick(el, "input");
     cb.checked = !!value;
@@ -163,7 +166,7 @@ function makeControl(key, spec, value) {
     const choices = spec.choices ?? [];
     const numeric = choices.length && typeof choices[0] === "number";
     el.innerHTML =
-      `<header><label>${key}${hint}</label><output></output></header>` +
+      `<header><label>${label}</label><output></output></header>` +
       `<select>${choices.map((c) => `<option value="${c}">${c}</option>`).join("")}</select>`;
     /** @type {HTMLSelectElement} */
     const sel = pick(el, "select");
@@ -174,7 +177,7 @@ function makeControl(key, spec, value) {
     );
   } else if (spec.type === "preset") {
     el.innerHTML =
-      `<header><label>${key}${hint}</label><output></output></header>` +
+      `<header><label>${label}</label><output></output></header>` +
       `<select></select>`;
     /** @type {HTMLSelectElement} */
     const sel = pick(el, "select");
@@ -190,7 +193,7 @@ function makeControl(key, spec, value) {
     sel.addEventListener("change", () => onChange(sel.value || defaultPreset()));
   } else if (spec.type === "texture") {
     el.innerHTML =
-      `<header><label>${key}${hint}</label><output></output></header>` +
+      `<header><label>${label}</label><output></output></header>` +
       `<select></select>`;
     /** @type {HTMLSelectElement} */
     const sel = pick(el, "select");
@@ -213,7 +216,7 @@ function makeControl(key, spec, value) {
     /** @type {HTMLInputElement} */
     const input = pick(el, "input");
     input.value = String(value || "");
-    pick(el, "label").innerHTML = `${key}${hint}`;
+    pick(el, "label").innerHTML = `${label}`;
     input.addEventListener("input", () => onChange(input.value.trim() || null));
   } else if (spec.type === "text") {
     el.insertAdjacentHTML(
@@ -223,25 +226,50 @@ function makeControl(key, spec, value) {
     /** @type {HTMLInputElement} */
     const input = pick(el, "input");
     input.value = String(value || "");
-    pick(el, "label").innerHTML = `${key}${hint}`;
+    pick(el, "label").innerHTML = `${label}`;
     input.addEventListener("input", () => onChange(input.value || null));
   } else if (spec.type === "color") {
     el.insertAdjacentHTML("beforeend", `<div class="row"><input type="color"></div>`);
     /** @type {HTMLInputElement} */
     const input = pick(el, "input");
     input.value = String(value || "#ffffff");
-    pick(el, "label").innerHTML = `${key}${hint}`;
+    pick(el, "label").innerHTML = `${label}`;
     input.addEventListener("input", () => onChange(input.value));
   }
   return el;
 }
 
+/** Whether the Advanced block is open; kept across re-renders (save, reset). */
+let advancedOpen = false;
+
+/** @param {BootData["layout"][number]} section */
+function makeSection(section) {
+  const el = document.createElement("section");
+  el.className = "control-group";
+  el.innerHTML = `<h4>${section.title}</h4><div class="controls"></div>`;
+  const grid = pick(el, ".controls");
+  for (const { key, label } of section.fields) {
+    grid.appendChild(makeControl(key, state.boot.fields[key], state.model[key], label));
+  }
+  return el;
+}
+
+// Studio layout (#113): the core sections, then the tuning knobs in a collapsed
+// Advanced block. Keys the layout leaves out are CLI / track.json only.
 function renderControls() {
   const wrap = $("#style-controls");
   wrap.innerHTML = "";
-  for (const [key, spec] of Object.entries(state.boot.fields)) {
-    wrap.appendChild(makeControl(key, spec, state.model[key]));
+  const advanced = document.createElement("details");
+  advanced.className = "advanced";
+  advanced.open = advancedOpen;
+  advanced.innerHTML = "<summary>Advanced</summary>";
+  advanced.addEventListener("toggle", () => {
+    advancedOpen = advanced.open;
+  });
+  for (const section of state.boot.layout) {
+    (section.advanced ? advanced : wrap).appendChild(makeSection(section));
   }
+  wrap.appendChild(advanced);
 }
 
 function setStatusLine() {
@@ -604,6 +632,16 @@ async function startJob(aspect, style, preview = false) {
   }
 }
 
+// Export every aspect, short hooks first: they finish quickly while the full 16:9
+// render is the long pole. The server runs exports one at a time (#113).
+const EXPORT_ORDER = ["vertical", "square", "horizontal"];
+
+async function exportAll() {
+  for (const aspect of EXPORT_ORDER) {
+    if (!(await startJob(aspect, state.model))) return;
+  }
+}
+
 async function pollJobs() {
   /** @type {JobSummary[]} */
   let jobs;
@@ -851,49 +889,14 @@ function buildPreviewGrid() {
 }
 
 async function init() {
-  /** @type {HTMLSelectElement} */
-  const aspectSelect = $("#aspect");
   state.boot = await api("/api/boot");
-  aspectSelect.innerHTML = Object.entries(state.boot.aspects)
-    .map(([k, a]) => `<option value="${k}">${k} (${a.label})</option>`)
-    .join("");
-  aspectSelect.value = "square";
   buildPreviewGrid();
   $("#reset-style").addEventListener("click", resetStyle);
   ["#track-title", "#track-artist", "#track-handle"].forEach((sel) =>
     $(sel).addEventListener("input", scheduleMetadataSave)
   );
   $("#preview").addEventListener("click", preview);
-  /** @type {NodeListOf<HTMLButtonElement>} */
-  const renderButtons = document.querySelectorAll("[data-render]");
-  renderButtons.forEach((btn) => {
-    btn.addEventListener("click", () =>
-      startJob(/** @type {string} */ (btn.dataset.render), state.model)
-    );
-  });
-  $("#cmp-a").addEventListener("click", () => {
-    state.cmpA = { ...state.model };
-    toast("A set");
-  });
-  $("#cmp-b").addEventListener("click", () => {
-    state.cmpB = { ...state.model };
-    toast("B set");
-  });
-  $("#cmp-run").addEventListener("click", async () => {
-    if (!state.cmpA || !state.cmpB) {
-      toast("Set A and B first", "error");
-      return;
-    }
-    const aspect = aspectSelect.value;
-    // Short preview clips, content-addressed per look (#41): fast, and never
-    // overwrite the real exports in out/<id>/.
-    const idA = await startJob(aspect, state.cmpA, true);
-    const idB = await startJob(aspect, state.cmpB, true);
-    if (!idA || !idB) return;
-    state.cmpIds = [idA, idB];
-    toast("rendering A/B…");
-    waitForCompare();
-  });
+  $("#export").addEventListener("click", exportAll);
   $("#new-project").addEventListener("click", openModal);
   $("#modal-close").addEventListener("click", closeModal);
   $("#create-track").addEventListener("click", createProject);
@@ -911,40 +914,6 @@ async function init() {
   await loadTrackList();
   const first = state.tracks.find((t) => !t.error);
   if (first) await selectTrack(first.id);
-}
-
-function waitForCompare() {
-  clearInterval(state.cmpTimer);
-  const ids = /** @type {string[]} */ (state.cmpIds);
-  const ud = setInterval(async () => {
-    /** @type {JobSummary[]} */
-    let jobs;
-    try {
-      jobs = await api("/api/jobs");
-    } catch (err) {
-      clearInterval(ud);
-      toast(err.message, "error");
-      return;
-    }
-    /** @type {Record<string, string>} */
-    const urls = {};
-    for (const j of jobs) {
-      if (!ids.includes(j.id)) continue;
-      if (j.status === "failed" || j.status === "cancelled") {
-        clearInterval(ud);
-        toast(`A/B ${j.status}${j.error ? `: ${j.error}` : ""}`, "error");
-        return;
-      }
-      if (j.url) urls[j.id] = j.url;
-    }
-    if (urls[ids[0]] && urls[ids[1]]) {
-      clearInterval(ud);
-      $("#compare").classList.remove("hidden");
-      playVideo($("#cmp-a-video"), urls[ids[0]] + `?t=${Date.now()}`);
-      playVideo($("#cmp-b-video"), urls[ids[1]] + `?t=${Date.now()}`);
-    }
-  }, 700);
-  state.cmpTimer = ud;
 }
 
 init().catch((err) => toast(err.message, "error"));

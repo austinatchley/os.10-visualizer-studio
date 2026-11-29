@@ -68,7 +68,7 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 | `vp/render.py` | `prepare_assets` (PNGs) → pure `build_graph`/`build_commands` (footage + compositing stages) → `run_ffmpeg` (piped); variants, preview |
 | `vp/status.py` | Render fingerprints + `.vp.json` sidecars for idempotency (CLI + UI) |
 | `vp/cli.py` | `analyze`, `inspect`, `render`, `batch`, `init`, `ui` |
-| `vp/ui/` | FastAPI server + static studio (track picker, editor, jobs, A/B) |
+| `vp/ui/` | FastAPI server + static studio (track picker, editor, export jobs) |
 | `vp/ui/types/` | Dev-only `tsc` types: generated `openapi.json` + `api.d.ts`, hand-written `studio.d.ts` (aliases + client state) |
 | `scripts/gen_api_types.py` | Regenerates `vp/ui/types/openapi.json` and `api.d.ts` from the Pydantic models |
 | `vp/ui/models.py` | Pydantic request/response models; `Style` is generated from `STYLE_FIELDS` (the `/openapi.json` contract) |
@@ -85,6 +85,9 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 
 - **One style schema.** Add a key to `DEFAULT_STYLE` *and* `config.STYLE_FIELDS`; validation,
   the UI controls, and the CLI flags all derive from it. Presets may only contain style keys.
+  Also place the key in `config.STUDIO_LAYOUT` (a section, `advanced` if it's a tuning
+  knob) or `STUDIO_HIDDEN` (CLI/`track.json` only); a test enforces it. Keep the
+  studio's core sections short: the default look should need no tuning.
 - **The default is the product.** `DEFAULT_STYLE` is the data-HUD look (`datahud`); a
   track with no options must render postable output. New layers default *on*, and every
   change to the default look gets checked on the real-beat fixtures, not only the

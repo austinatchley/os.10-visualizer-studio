@@ -324,6 +324,109 @@ STYLE_FIELDS: dict[str, dict] = {
     },
 }
 
+# How the studio lays out STYLE_FIELDS (#113): ordered sections of (key, label).
+# Advanced sections start collapsed. Keys in STUDIO_HIDDEN stay settable from
+# track.json, presets, and CLI flags but get no studio control. Every style key
+# must appear exactly once in a section or in STUDIO_HIDDEN (tested).
+STUDIO_LAYOUT: list[dict] = [
+    {
+        "title": "Cuts",
+        "advanced": False,
+        "fields": [
+            ("preset", "Preset"),
+            ("beats_per_cut", "Beats per cut"),
+            ("crossfade", "Crossfade"),
+        ],
+    },
+    {
+        "title": "Text",
+        "advanced": False,
+        "fields": [("show_title", "Show title"), ("font", "Font")],
+    },
+    {
+        "title": "Layers",
+        "advanced": False,
+        "fields": [
+            ("spectrum", "Spectrum"),
+            ("schematic", "Schematic"),
+            ("show_clock", "Clock"),
+            ("show_tempo", "BPM / key"),
+            ("show_beats", "Beat cells"),
+            ("show_meters", "Band meters"),
+            ("show_notes", "Note callouts"),
+            ("accent_color", "Accent color"),
+        ],
+    },
+    {
+        "title": "Look",
+        "advanced": False,
+        "fields": [
+            ("grade", "Grade"),
+            ("texture", "Texture"),
+            ("watermark", "Watermark"),
+            ("watermark_text", "Watermark text"),
+        ],
+    },
+    {
+        "title": "Timing",
+        "advanced": True,
+        "fields": [("fade_in", "Fade in"), ("fade_out", "Fade out")],
+    },
+    {
+        "title": "Typography",
+        "advanced": True,
+        "fields": [
+            ("meta_font", "Artist font"),
+            ("text_case", "Case"),
+            ("tracking", "Tracking"),
+            ("line_spacing", "Line spacing"),
+        ],
+    },
+    {
+        "title": "Grade",
+        "advanced": True,
+        "fields": [
+            ("contrast", "Contrast"),
+            ("saturation", "Saturation"),
+            ("dim", "Dim"),
+            ("vignette", "Vignette"),
+            ("grain", "Grain"),
+        ],
+    },
+    {
+        "title": "Motion",
+        "advanced": True,
+        "fields": [("beat_punch", "Beat punch"), ("color_punch", "Color punch")],
+    },
+    {
+        "title": "Layer geometry",
+        "advanced": True,
+        "fields": [
+            ("spectrum_height", "Spectrum height"),
+            ("spectrum_y", "Spectrum position"),
+            ("backplate", "Backplate"),
+            ("schematic_density", "Schematic density"),
+            ("schematic_opacity", "Schematic opacity"),
+        ],
+    },
+]
+
+STUDIO_HIDDEN = frozenset(
+    {
+        "title_font",  # a file path; `font` covers the studio
+        "fps",  # 30 fps is the delivery contract
+        "supersample",
+        "zoom",  # superseded by beat_punch (#101)
+        "texture_blend",
+        "watermark_font",
+        "watermark_opacity",
+        "watermark_width",
+        "watermark_stroke",
+        "watermark_x",
+        "watermark_y",
+    }
+)
+
 DEFAULT_HOOK = {
     "mode": "auto",
     "target": 45.0,

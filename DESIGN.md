@@ -248,8 +248,9 @@ on big hits + title fade. No looping zoom: the image only moves when the music h
 `backplate` with note callouts, the schematic background, the readout strip, and the
 title HUD. `presets/*.json` hold overrides layered on top of it;
 `vgm` is the one variant. Style keys are declared once in `config.STYLE_FIELDS`;
-validation and the UI controls both read it, so new keys appear everywhere
-automatically. The `clean`/`punchy`/`balanced` presets and the audio-picked `auto`
+validation, CLI flags, and the studio controls all read it. `config.STUDIO_LAYOUT`
+places each key in a studio section (or `STUDIO_HIDDEN` keeps it CLI/`track.json` only,
+#113); a test requires every key to be placed exactly once. The `clean`/`punchy`/`balanced` presets and the audio-picked `auto`
 (#19) were retired in #88: `config.RETIRED_PRESETS` maps them to the default with a
 warning, so older manifests keep rendering.
 
@@ -486,8 +487,10 @@ visualizer-pipeline/
   issue #37.
 - **D15 — Web studio (os.10.vs).** `vp ui` is an optional FastAPI client over the same
   engine (preview/jobs/create-project); the CLI remains the source of truth. Render jobs,
-  progress/cancel, playback, A/B compare (#23), the drag-and-drop builder + image reorder
-  (#24), inline metadata, and debounced autosave (#25) are shipped. Frontend
+  progress/cancel, playback, the drag-and-drop builder + image reorder (#24), inline
+  metadata, and debounced autosave (#25) are shipped. #113 streamlined it: grouped,
+  labeled controls with a collapsed Advanced section, one Export for all aspects, and
+  the A/B compare (#23) removed. Frontend
   componentization is tracked in #29.
 - **D16 — VGM look (#37).** A single `vgm` preset supplies a film grade + a translucent
   watermark overlay layer, all in the existing FFmpeg + Pillow pipeline (no
