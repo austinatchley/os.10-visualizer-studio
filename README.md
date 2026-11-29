@@ -391,10 +391,11 @@ branch/commit/PR flow and checklist. Issue and PR templates live in `.github/`.
 - **No font found** — set `style.title_font` or pass `--title-font /path/to/font.ttf`.
 - **Hook not applied** — the track may be shorter than the target, or `hook.mode` is
   `full`. Check `vp inspect`.
-- **Renders too slow** — the renderer runs at roughly realtime (a 161 s 16:9 render takes
-  ~157 s on a 16-core box). `--supersample 1` is ~33% faster but slightly softer; the x264
-  preset barely matters because the `zoompan` filter dominates. Use `--variant-jobs 2-3`
-  to overlap the short hooks with the 16:9 full render.
+- **Renders too slow** — with the default look a full 16:9 render takes about 2.4× the
+  track length on 4 cores (a 90 s track: ~220 s, of which ~47 s draws the reactive
+  layers and the rest is the two-process ffmpeg pass; #97). The render is CPU-bound, so
+  more cores help directly. `--supersample 1` is faster but slightly softer. Use
+  `--variant-jobs 2-3` to overlap the short hooks with the 16:9 full render.
 
 ## Status
 

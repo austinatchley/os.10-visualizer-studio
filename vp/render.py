@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import shutil
+import signal
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -210,14 +211,31 @@ class RenderAssets:
     reactive: tuple[ReactiveClip, ...] = ()  # per-frame layers, bottom first (#81, #82)
 
 
+FOOTAGE = "footage"  # label of the footage stage's output, and of the compositor's input
+
+
 @dataclass(frozen=True)
 class RenderGraph:
-    """Everything ffmpeg needs except encoder settings (see `build_command`)."""
+    """Everything ffmpeg needs except encoder settings (see `build_commands`).
 
-    inputs: list[str]
+    The render runs as two ffmpeg processes joined by a raw rgb24 pipe (#97): the
+    *footage* stage (segments, crossfades, texture, grade, schematic linework)
+    and the *compositing* stage (reactive layers, HUD, fades, audio, encode).
+    FFmpeg runs most of a filtergraph on one thread, so splitting it lets both
+    halves use separate cores. The pipe is lossless, so the frames are identical
+    to a single-process graph."""
+
+    footage_inputs: list[str]
+    footage_filter: str  # ends with [footage], rgb24
+    inputs: list[str]  # compositor inputs; input 0 is the piped footage
     filter_complex: str
     maps: list[str]
     has_audio: bool
+
+    @property
+    def full_filter(self) -> str:
+        """Both stages' chains in order (for inspection and order tests)."""
+        return self.footage_filter + ";" + self.filter_complex
 
 
 def _still_input(path: Path, fps: int, duration: float) -> list[str]:
@@ -326,6 +344,10 @@ def _segment_chain(
     ]
     zexpr = _zoom_expr(i, fps, frames, 1.0 + float(style["zoom"]), float(style["beat_punch"]), hits)
     video = seg.kind == VIDEO
+    # A still whose zoom never changes (no drift, no punch: most segments with the
+    # default style) renders one zoompan frame and loops it, instead of resampling
+    # the supersampled image again for every frame. Same pixels, far less work (#97).
+    static = not video and zexpr == "1"
     # A clip is conformed to the output frame rate first, then zoompan maps each
     # input frame to one output frame (d=1), so `on` still counts segment frames
     # and the drift/punch math is the same as for a still.
@@ -335,8 +357,10 @@ def _segment_chain(
         f"crop={width * supersample}:{height * supersample}",
         "setsar=1",
         f"zoompan=z='{zexpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-        f"d={1 if video else frames}:s={width}x{height}:fps={fps}",
+        f"d={1 if video or static else frames}:s={width}x{height}:fps={fps}",
     ]
+    if static:
+        chain.append(f"loop=loop={frames - 1}:size=1")
     if video:
         chain.append(f"trim=end_frame={frames}")
     if color_punch > 0:
@@ -404,34 +428,42 @@ def build_graph(
     duration = plan.duration
     segments = plan.segments
 
-    # Inputs: one image or video clip per segment, then audio, HUD, texture,
-    # schematic linework, reactive clips. Every
-    # input adds exactly one "-i", so indices follow an explicit counter.
-    inputs: list[str] = []
+    width, height = size
+
+    # Footage stage inputs: one image or video clip per segment, then the texture
+    # and the schematic linework stills. Compositor inputs: the piped footage (0),
+    # audio, HUD, reactive clips. Every input adds exactly one "-i", so indices
+    # follow an explicit counter per stage.
+    footage_inputs: list[str] = []
     media = track.media
     for seg in segments:
-        inputs += _segment_input(seg, media[seg.media_index], fps)
+        footage_inputs += _segment_input(seg, media[seg.media_index], fps)
     index = len(segments)
+    tex_idx = None
+    if assets.texture:
+        tex_idx, index = index, index + 1
+        footage_inputs += _still_input(assets.texture, fps, duration)
+    sch_idx = None
+    if assets.schematic:
+        sch_idx, index = index, index + 1
+        footage_inputs += _still_input(assets.schematic, fps, duration)
+
+    inputs = ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}"]
+    inputs += ["-r", str(fps), "-i", "pipe:0"]
+    index = 1
     audio_idx = None
     if not preview:
         audio_idx, index = index, index + 1
         inputs += ["-i", str(track.audio)]
     hud_idx, index = index, index + 1
     inputs += _still_input(assets.hud, fps, duration)
-    tex_idx = None
-    if assets.texture:
-        tex_idx, index = index, index + 1
-        inputs += _still_input(assets.texture, fps, duration)
-    sch_idx = None
-    if assets.schematic:
-        sch_idx, index = index, index + 1
-        inputs += _still_input(assets.schematic, fps, duration)
     re_idx: list[int] = []
     for clip in assets.reactive:
         re_idx.append(index)
         index += 1
         inputs += ["-i", str(clip.path)]
 
+    # --- Footage stage: segments, crossfades, texture, grade, linework. ---
     parts = [
         _segment_chain(seg, i, style, size, beatmap, window_start) for i, seg in enumerate(segments)
     ]
@@ -462,7 +494,14 @@ def build_graph(
         )
         parts.append(f"[{prev}][sch]overlay=0:0:format=auto[vs]")
         prev = "vs"
+    parts.append(f"[{prev}]format=rgb24[{FOOTAGE}]")
+    footage_filter = ";".join(parts)
 
+    # --- Compositing stage: reactive layers, HUD, fades, audio. ---
+    # The pipe carries frames, not timestamps; restore the timebase the footage
+    # chain had so the overlays sync exactly as in a single graph.
+    parts = [f"[0:v]settb=AVTB,setpts=PTS-STARTPTS[{FOOTAGE}]"]
+    prev = FOOTAGE
     for n, (idx, clip) in enumerate(zip(re_idx, assets.reactive, strict=True)):
         scale = f"scale={clip.scale_to[0]}:{clip.scale_to[1]}," if clip.scale_to else ""
         parts.append(
@@ -500,13 +539,34 @@ def build_graph(
         parts.append(f"[{audio_idx}:a]" + ",".join(audio_chain) + "[aout]")
         maps += ["-map", "[aout]"]
 
-    return RenderGraph(inputs, ";".join(parts), maps, audio_idx is not None)
+    return RenderGraph(
+        footage_inputs, footage_filter, inputs, ";".join(parts), maps, audio_idx is not None
+    )
 
 
-def build_command(
+FFMPEG = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
+
+
+def build_commands(
     graph: RenderGraph, fps: int, duration: float, out_path: Path, preview: bool = False
-) -> list[str]:
-    """Pure: the full ffmpeg argument list for a graph."""
+) -> list[list[str]]:
+    """Pure: the two ffmpeg argument lists for a graph, footage stage first. Run
+    them with `run_ffmpeg`, which pipes the first one's stdout into the second."""
+    footage = [
+        *FFMPEG,
+        *graph.footage_inputs,
+        "-filter_complex",
+        graph.footage_filter,
+        "-map",
+        f"[{FOOTAGE}]",
+        "-t",
+        f"{duration:.3f}",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "pipe:1",
+    ]
     enc = [
         "-c:v",
         "libx264",
@@ -516,13 +576,8 @@ def build_command(
         "23" if preview else "18",
     ]
     audio_enc = ["-c:a", "aac", "-b:a", "192k"] if graph.has_audio else []
-    return [
-        "ffmpeg",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-nostdin",
-        "-y",
+    composite = [
+        *FFMPEG,
         *graph.inputs,
         "-filter_complex",
         graph.filter_complex,
@@ -539,64 +594,99 @@ def build_command(
         f"{duration:.3f}",
         str(out_path),
     ]
+    return [footage, composite]
 
 
 def run_ffmpeg(
-    cmd: list[str],
+    cmds: list[list[str]],
     duration: float,
     progress: Callable[[float, str], None] | None = None,
     cancel: Callable[[], bool] | None = None,
 ) -> None:
-    """Run an ffmpeg command, streaming progress and honoring cancellation.
+    """Run the footage → compositing ffmpeg pipeline from `build_commands`,
+    streaming the compositor's progress and honoring cancellation.
 
     Raises `RenderCancelled` when `cancel()` turns true, and `RuntimeError` with
-    the stderr tail when ffmpeg fails."""
-    if progress is None and cancel is None:
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        returncode, stderr_text = proc.returncode, proc.stderr or ""
-    else:
-        if cancel is not None and cancel():
-            raise RenderCancelled("render cancelled")
-        if progress is not None:
-            progress(0.0, "rendering")
-        returncode, stderr_text = _stream(cmd, duration, progress, cancel)
-        if returncode == 0 and progress is not None:
-            progress(100.0, "done")
-    if returncode != 0:
-        tail = "\n".join(stderr_text.strip().splitlines()[-40:])
-        raise RuntimeError(f"ffmpeg failed (exit {returncode}):\n{tail}")
+    the stderr tail of whichever stage failed."""
+    if cancel is not None and cancel():
+        raise RenderCancelled("render cancelled")
+    if progress is not None:
+        progress(0.0, "rendering")
+    results = _pipeline(cmds, duration, progress, cancel)
+    failed = [(i, code, err) for i, (code, err) in enumerate(results) if code != 0]
+    # A stage that died only because the next one closed the pipe is a symptom,
+    # not a cause: harmless when the compositor succeeded, and otherwise the
+    # compositor's own error explains it. Report the first real failure.
+    real = [f for f in failed if not _broken_pipe(f[1], f[2])]
+    if real or results[-1][0] != 0:
+        index, code, err = real[0] if real else failed[-1]
+        tail = "\n".join(err.strip().splitlines()[-40:])
+        stage = "footage" if index < len(cmds) - 1 else "compositing"
+        raise RuntimeError(f"ffmpeg failed in the {stage} stage (exit {code}):\n{tail}")
+    if progress is not None:
+        progress(100.0, "done")
 
 
-def _stream(cmd, duration, progress, cancel) -> tuple[int, str]:
-    proc = subprocess.Popen(
-        [*cmd, "-nostats", "-progress", "pipe:1"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        errors="replace",
-    )
-    assert proc.stdout is not None
+def _broken_pipe(code: int, err: str) -> bool:
+    return code == -signal.SIGPIPE or "Broken pipe" in err
+
+
+def _pipeline(cmds, duration, progress, cancel) -> list[tuple[int, str]]:
+    """Start every stage with stdout → next stage's stdin; read progress from the
+    last. Returns (exit code, stderr) per stage. Stderr goes to temp files so a
+    chatty stage can never block on a full pipe."""
+    errs = [tempfile.TemporaryFile() for _ in cmds]
+    procs: list[subprocess.Popen] = []
     try:
-        for line in proc.stdout:
+        upstream = None
+        for i, cmd in enumerate(cmds):
+            last = i == len(cmds) - 1
+            proc = subprocess.Popen(
+                [*cmd, "-nostats", "-progress", "pipe:1"] if last else cmd,
+                stdin=upstream if upstream is not None else subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=errs[i],
+            )
+            if upstream is not None:
+                upstream.close()  # only the next stage holds the read end
+            upstream = proc.stdout
+            procs.append(proc)
+        final = procs[-1]
+        assert final.stdout is not None
+        for raw in final.stdout:
             if cancel is not None and cancel():
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait()
+                _stop(procs)
                 raise RenderCancelled("render cancelled")
+            line = raw.decode(errors="replace")
             pct = _progress_percent(line, duration)
             if pct is not None:
                 if progress is not None:
                     progress(pct, "rendering")
             elif line.strip() == "progress=end" and progress is not None:
                 progress(100.0, "done")
+        codes = [proc.wait() for proc in procs]
+    except BaseException:
+        _stop(procs)
+        raise
     finally:
+        out = []
+        for f in errs:
+            f.seek(0)
+            out.append(f.read().decode(errors="replace"))
+            f.close()
+    return list(zip(codes, out, strict=True))
+
+
+def _stop(procs: list[subprocess.Popen]) -> None:
+    for proc in procs:
         if proc.poll() is None:
             proc.terminate()
-    err = proc.stderr.read() if proc.stderr else ""
-    return proc.wait(), err
+    for proc in procs:
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
 
 
 def render(
@@ -655,10 +745,10 @@ def render(
             if progress is not None:
                 encode_progress = lambda pct, stage: progress(40.0 + 0.6 * pct, stage)  # noqa: E731
         graph = build_graph(track, plan, beatmap, size, assets, preview)
-        cmd = build_command(graph, int(track.style["fps"]), plan.duration, out_path, preview)
+        cmds = build_commands(graph, int(track.style["fps"]), plan.duration, out_path, preview)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         invalidate(out_path)
-        run_ffmpeg(cmd, plan.duration, encode_progress, cancel)
+        run_ffmpeg(cmds, plan.duration, encode_progress, cancel)
         record(out_path, fingerprint)
         return out_path
     finally:
