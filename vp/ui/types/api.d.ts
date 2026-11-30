@@ -574,6 +574,12 @@ export interface components {
              */
             texture_blend: "multiply" | "overlay" | "screen" | "softlight";
             /**
+             * Fit
+             * @default cover
+             * @enum {string}
+             */
+            fit: "cover" | "contain";
+            /**
              * Grade
              * @default none
              * @enum {string}

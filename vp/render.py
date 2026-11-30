@@ -341,6 +341,37 @@ def prepare_assets(
     return RenderAssets(hud, texture, schematic)
 
 
+FILL_SCALE = 8  # the contain fill is blurred at 1/8 size: smooth and cheap
+FILL_BLUR = 6.0  # gaussian sigma at that size
+FILL_GAIN = 0.45  # the fill is darkened so the image itself stays the subject
+
+
+def _fit_filters(fit: str, width: int, height: int, i: int) -> list[str]:
+    """Fill a `width`x`height` frame with the segment's image (#115).
+
+    `cover` crops to fill. `contain` scales the whole image inside the frame over
+    a blurred, darkened, cover-cropped copy of itself. Both are one frame before
+    zoompan, so punches, crossfades and the grade treat them the same. The
+    returned filters join the chain with commas; `contain` carries its own
+    labelled branches (`;`), named per segment so the graph stays unique."""
+    if fit != "contain":
+        return [
+            f"scale={width}:{height}:force_original_aspect_ratio=increase",
+            f"crop={width}:{height}",
+        ]
+    small_w, small_h = max(2, width // FILL_SCALE), max(2, height // FILL_SCALE)
+    fill, image = f"fill{i}", f"img{i}"
+    return [
+        f"split[{fill}][{image}];"
+        f"[{fill}]scale={small_w}:{small_h}:force_original_aspect_ratio=increase,"
+        f"crop={small_w}:{small_h},gblur=sigma={FILL_BLUR:g},"
+        f"colorchannelmixer=rr={FILL_GAIN}:gg={FILL_GAIN}:bb={FILL_GAIN},"
+        f"scale={width}:{height}[{fill}b];"
+        f"[{image}]scale={width}:{height}:force_original_aspect_ratio=decrease[{image}f];"
+        f"[{fill}b][{image}f]overlay=(W-w)/2:(H-h)/2",
+    ]
+
+
 def _segment_chain(
     seg, i: int, style: dict, size: tuple[int, int], beatmap: dict, window_start: float
 ) -> str:
@@ -364,9 +395,8 @@ def _segment_chain(
     # input frame to one output frame (d=1), so `on` still counts segment frames
     # and the drift/punch math is the same as for a still.
     chain = [f"fps={fps}"] if video else []
+    chain += _fit_filters(style["fit"], width * supersample, height * supersample, i)
     chain += [
-        f"scale={width * supersample}:{height * supersample}:force_original_aspect_ratio=increase",
-        f"crop={width * supersample}:{height * supersample}",
         "setsar=1",
         f"zoompan=z='{zexpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
         f"d={1 if video or static else frames}:s={width}x{height}:fps={fps}",

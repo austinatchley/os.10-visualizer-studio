@@ -46,6 +46,7 @@ DEFAULT_STYLE = {
     "grain": 0.15,
     "texture": None,
     "texture_blend": "multiply",
+    "fit": "cover",
     "grade": "none",
     "show_title": True,
     "watermark": False,
@@ -216,6 +217,12 @@ STYLE_FIELDS: dict[str, dict] = {
         "choices": sorted(TEXTURE_BLENDS),
         "help": "Texture blend mode",
     },
+    "fit": {
+        "type": "choice",
+        "choices": ["cover", "contain"],
+        "help": "cover crops images to fill the frame; contain shows the whole image "
+        "over a blurred fill (album art)",
+    },
     "grade": {
         "type": "choice",
         "choices": ["none", "sunset", "night", "fog", "analog"],
@@ -361,6 +368,7 @@ STUDIO_LAYOUT: list[dict] = [
         "title": "Look",
         "advanced": False,
         "fields": [
+            ("fit", "Image fit"),
             ("grade", "Grade"),
             ("texture", "Texture"),
             ("watermark", "Watermark"),

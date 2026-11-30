@@ -20,6 +20,7 @@ import os
 from pathlib import Path
 
 from . import __version__
+from .config import DEFAULT_STYLE
 from .fonts import READOUT_FONT, resolve_face, style_faces
 from .readouts import wants_readouts
 from .textures import DEFAULT_TEXTURES_DIR, resolve_texture
@@ -65,6 +66,10 @@ def render_fingerprint(
 ) -> str:
     """Stable sha256 of everything that determines a render's output."""
     style = track.style
+    if style["fit"] == DEFAULT_STYLE["fit"]:
+        # `fit` arrived in #115; leaving the default out keeps every existing
+        # render's fingerprint (and its sidecar) valid.
+        style = {k: v for k, v in style.items() if k != "fit"}
     payload = {
         "render_version": RENDER_VERSION,
         "vp_version": __version__,

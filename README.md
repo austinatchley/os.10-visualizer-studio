@@ -141,6 +141,7 @@ Everything is optional. Only include what differs from the defaults.
 | `grain` | `0.15` | Luma film-grain amount (`0–1`); `0` = off, fixed seed |
 | `texture` | `null` | Texture name from `textures/` (or a custom image path) |
 | `texture_blend` | `multiply` | `multiply`, `overlay`, `screen`, or `softlight` |
+| `fit` | `cover` | `cover` crops images to fill the frame; `contain` shows the whole image over a blurred, darkened copy of itself (best for square album art in 16:9 / 9:16) |
 | `title_font` | system Arial Bold | Path to a `.ttf`; overrides `font` |
 | `font` | `redaction` | Bundled face: `redaction`, `redaction-regular`, `redaction-italic`, `tiny5`, `tiny5-round`, `tiny5-jitter`, `pixelify`, `silkscreen`, `syne`, `instrument`, `anton`, `mono`, or `clean` |
 | `meta_font` | `auto` | Face for artist/handle; `auto` matches the title |
