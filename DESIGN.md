@@ -212,7 +212,9 @@ Select a short window from the full track:
 
 Layers, bottom to top:
 
-1. **Base image** — cover-crop to the aspect, supersampled `style.supersample` (2×),
+1. **Base image** — cover-crop to the aspect (or, with `fit: contain`, the whole image
+   scaled inside the frame over a blurred, darkened cover-crop of itself, #115),
+   supersampled `style.supersample` (2×),
    held still by default; a gentle `beat_punch` zoom fires on big hits (the loudest,
    sharpest beats, `plan.big_hits`). An optional Ken Burns drift (`zoom`, off by
    default) alternates direction each segment (#100).

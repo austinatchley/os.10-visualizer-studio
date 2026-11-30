@@ -111,6 +111,9 @@ def _cases():
     )
     # Video clips as segments (#14): looped/trimmed inputs, fps-conformed chains.
     yield "clips", {}, "horizontal", False, {"clips": True}
+    # Whole image over a blurred fill (#115), on stills and clips.
+    yield "fit-contain", {"fit": "contain"}, "vertical", False, {}
+    yield "fit-contain-clips", {"fit": "contain"}, "horizontal", False, {"clips": True}
     yield "preview-clips", {}, "vertical", True, {"clips": True}
 
 

@@ -77,6 +77,33 @@ def test_fingerprint_changes_with_settings(track, mutate):
     assert fp(track) != before
 
 
+def test_fit_cover_keeps_pre_fit_fingerprints(track):
+    """`fit` (#115) enters the fingerprint only when it isn't the default, so
+    renders made before the key existed stay current."""
+    import json
+
+    from vp import status
+
+    track.style = resolve_style({"font": "anton"})
+    cover = fp(track)
+    seen = []
+    real_dumps = json.dumps
+
+    def spy(payload, **kwargs):
+        seen.append(payload)
+        return real_dumps(payload, **kwargs)
+
+    status.json.dumps = spy
+    try:
+        assert fp(track) == cover
+    finally:
+        status.json.dumps = real_dumps
+    assert "fit" not in seen[0]["style"]
+
+    track.style = resolve_style({"font": "anton", "fit": "contain"})
+    assert fp(track) != cover
+
+
 def test_fingerprint_changes_with_render_params(track):
     base = fp(track)
     assert fp(track, aspect=HORIZONTAL) != base

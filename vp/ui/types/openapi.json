@@ -1515,6 +1515,15 @@
             "title": "Texture Blend",
             "default": "multiply"
           },
+          "fit": {
+            "type": "string",
+            "enum": [
+              "cover",
+              "contain"
+            ],
+            "title": "Fit",
+            "default": "cover"
+          },
           "grade": {
             "type": "string",
             "enum": [
