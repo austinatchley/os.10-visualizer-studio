@@ -17,3 +17,20 @@ fixtures/
 .DS_Store
 # studio type-check tooling
 node_modules/
+
+# source songs/art dropped in the repo root for a render (copy them into fixtures/)
+/*.mp3
+/*.wav
+/*.flac
+/*.m4a
+/*.aif
+/*.aiff
+/*.ogg
+/*.jpg
+/*.jpeg
+/*.png
+/*.webp
+/*.heic
+/*.gif
+/*.mov
+/*.mp4
