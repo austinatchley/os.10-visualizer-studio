@@ -116,6 +116,11 @@ Everything is optional. Only include what differs from the defaults.
     "tempo_multiplier": 1,
     "cuts": [12.0, 28.5, 41.0],
     "hook": { "start": 32.0, "end": 76.0 }
+  },
+  "post": {
+    "title": "{artist} - {title} ({bpm} BPM)",
+    "description": "{title}\n{bpm} BPM · {key}\nprod. {artist}",
+    "tags": ["lofi", "typebeat"]
   }
 }
 ```
@@ -258,6 +263,18 @@ Vertical and square exports are short excerpts; horizontal is always the full tr
 
 Precedence: defaults → preset → `track.json.style` → CLI flags.
 
+### Post
+
+Every render also writes a posting kit (see Outputs). The optional `post` section
+shapes its text; with none set you get `<artist> - <title>`, a short description
+(title, BPM · key, `prod.` artist, handle), and hashtags.
+
+- `title`, `description` — templates over `{title}`, `{artist}`, `{handle}`, `{bpm}`,
+  and `{key}` (detected, e.g. `C# minor`). A line whose placeholders are all empty is
+  dropped, and a separator left hanging by an empty value is trimmed.
+- `tags` — replaces the generic hashtags (`#beats #instrumental #producer`). Tags for
+  the title, artist, BPM, and key are always added first.
+
 ## Commands
 
 ```bash
@@ -359,6 +376,21 @@ out/<id>/
   <id>_1x1_hook.mp4    # 30–60s excerpt
 ```
 
+Next to them is the posting kit (#53), refreshed by every `vp render`/`vp batch` run
+and every studio export:
+
+```
+  <id>_16x9.jpg        # 1280x720 YouTube thumbnail
+  <id>_9x16_hook.jpg   # 1080x1920 cover; one .jpg per rendered .mp4
+  <id>_1x1_hook.jpg    # 1080x1080 cover
+  <id>_post.txt        # title, description, hashtags: ready to paste
+  <id>_post.json       # the same, plus each video's file, thumbnail, and window
+```
+
+Thumbnails are frames grabbed from the finished video (the loudest beat clear of any
+crossfade or fade), so they show the whole look. They are JPEG because YouTube caps
+custom thumbnails at 2 MB. A thumbnail is redone only when its video is newer.
+
 With `hook.count` > 1 the short exports are numbered best first:
 `<id>_9x16_hook1.mp4`, `<id>_9x16_hook2.mp4`, ... (same for `1x1`).
 
@@ -418,13 +450,13 @@ v1 plus os.10.vs, the post-v1 studio, are shipped, including the `vgm` preset
 (#21), the web studio render jobs / A-B / drag-and-drop builder (#23/#24), and autosave
 (#25). The data-HUD epic (#80) made the reactive data-HUD the default look: spectrum,
 readouts, schematic background, and video clips as timeline segments (#14). Full renders
-got ~23% faster with identical output (#97). CI installs
+got ~23% faster with identical output (#97), and every render writes a posting kit:
+thumbnails plus paste-ready title, description, and hashtags (#53). CI installs
 `.[dev,ui]`, generates fixtures, and runs the full suite.
 
 Open work is tracked in
 [issues](https://github.com/austinatchley/visualizer-pipeline/issues):
 
-- #53 posting kit (thumbnails + post metadata)
 - #105 studio clip management
 - #108 render speed, part 2
 - #109 clip in-points and speed ramps

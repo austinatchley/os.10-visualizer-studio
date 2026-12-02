@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import resolve_hook, resolve_overrides, resolve_style
+from .config import resolve_hook, resolve_overrides, resolve_post, resolve_style
 from .manifest import (
     AUDIO_EXTS,
     CLIP_EXTS,
@@ -34,6 +34,7 @@ class Track:
     # Timeline order of the visuals (images and clips); empty means `images`.
     # Segment `i` shows `media[i % len(media)]` (#14).
     timeline: list[Path] = field(default_factory=list)
+    post: dict = field(default_factory=dict)  # posting-kit text templates (#53)
 
     @property
     def media(self) -> list[Path]:
@@ -197,4 +198,5 @@ def load_track(root: Path, overrides: dict | None = None) -> Track:
         overrides=resolved_overrides,
         clips=clips,
         timeline=timeline,
+        post=resolve_post(manifest.get("post")),
     )

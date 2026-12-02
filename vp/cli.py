@@ -14,6 +14,7 @@ from .clips import playable
 from .config import STYLE_FIELDS, preset_names
 from .manifest import IMAGES_DIRNAME, discover_tracks, manifest_path, write_manifest
 from .plan import plan_timeline, select_hooks
+from .post import write_post_kit
 from .render import plan_variants, render
 from .status import is_current, render_fingerprint
 from .track import load_track
@@ -170,6 +171,9 @@ def _render_track(track, beatmap, args, aspects, verbose: bool = True):
             print(f"  {variant.path}" if did_render else f"  skip {variant.path}")
         if did_render:
             written.append(variant.path)
+    kit = write_post_kit(track, beatmap, variants)
+    if verbose and kit:
+        print(f"  post kit: {kit[-1].parent}/{track.id}_post.txt (+ {len(kit) - 2} thumbnails)")
     return variants, written
 
 

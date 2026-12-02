@@ -14,6 +14,7 @@ import shutil
 import threading
 import time
 import uuid
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -35,6 +36,7 @@ from ..manifest import (
     scan_images,
     write_manifest,
 )
+from ..post import write_post_kit
 from ..render import RenderCancelled, plan_variants, render, window_for
 from ..status import is_current, render_fingerprint, sidecar_path
 from ..textures import resolve_texture, texture_library
@@ -166,6 +168,15 @@ def _prune_preview_jobs(out: Path, track_id: str, aspect: str, keep: Path) -> No
         sidecar_path(stale).unlink(missing_ok=True)
 
 
+def _post_kit(track, beatmap: dict, out: Path) -> None:
+    """Refresh the track's posting kit (#53) after an export. Best effort: a
+    failed thumbnail never fails the export it describes."""
+    try:
+        write_post_kit(track, beatmap, plan_variants(track, beatmap, out / track.id, list(ASPECTS)))
+    except Exception as exc:  # noqa: BLE001
+        warnings.warn(f"posting kit for {track.id} failed: {exc}", stacklevel=2)
+
+
 def _run_job(job: Job, root: Path, out: Path, textures: Path) -> None:
     try:
         track = _find_track(root, job.track)
@@ -191,6 +202,8 @@ def _run_job(job: Job, root: Path, out: Path, textures: Path) -> None:
         job.path = str(dest)
 
         if is_current(dest, fingerprint):
+            if not job.preview:
+                _post_kit(track, beatmap, out)
             with job.status_lock:
                 if job.status == "cancelled" or job.cancel.is_set():
                     job.status = "cancelled"
@@ -219,6 +232,8 @@ def _run_job(job: Job, root: Path, out: Path, textures: Path) -> None:
                 cancel=job.cancel.is_set,
                 textures_dir=textures,
             )
+        if not job.preview:
+            _post_kit(track, beatmap, out)
         with job.status_lock:
             if job.status != "cancelled":
                 job.status, job.progress = "done", 100.0

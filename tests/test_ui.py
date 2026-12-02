@@ -796,3 +796,18 @@ def test_committed_openapi_schema_is_current():
         "vp/ui/types/openapi.json is stale; run `python scripts/gen_api_types.py` "
         "and commit openapi.json + api.d.ts"
     )
+
+
+def test_export_job_writes_post_kit(client):
+    """An export refreshes the track's posting kit (#53); previews don't."""
+    out = Path(client.app.state.out) / "demo_track"
+    body = {"aspect": "vertical", "style": {"preset": "datahud"}, "preview": True}
+    _wait_job(client, client.post("/api/tracks/demo_track/render", json=body).json()["id"])
+    assert not (out / "demo_track_post.json").exists()
+
+    body["preview"] = False
+    job = _wait_job(client, client.post("/api/tracks/demo_track/render", json=body).json()["id"])
+    assert job["status"] == "done", job.get("error")
+    data = json.loads((out / "demo_track_post.json").read_text())
+    assert [v["aspect"] for v in data["videos"]] == ["9x16"]
+    assert (out / data["videos"][0]["thumbnail"]).is_file()

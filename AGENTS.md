@@ -66,6 +66,7 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 | `vp/schematic.py` | Schematic background: seeded board generation, static linework PNG, per-frame node glows |
 | `vp/music.py` | Pure note naming and key detection from chroma (relative-minor tie-break) |
 | `vp/render.py` | `prepare_assets` (PNGs) → pure `build_graph`/`build_commands` (footage + compositing stages) → `run_ffmpeg` (piped); variants, preview |
+| `vp/post.py` | Posting kit (#53): per-video JPEG thumbnails (frame at the loudest clean beat) + `<id>_post.txt`/`.json` from `post` templates |
 | `vp/status.py` | Render fingerprints + `.vp.json` sidecars for idempotency (CLI + UI) |
 | `vp/cli.py` | `analyze`, `inspect`, `render`, `batch`, `init`, `ui` |
 | `vp/ui/` | FastAPI server + static studio (track picker, editor, export jobs) |
@@ -172,9 +173,10 @@ the grade (#86), the waveform removal (#87), the data-HUD default (#88), the rea
 (#82), the schematic background (#83), and video clips as timeline segments (#14).
 
 Since then: full renders ~23% faster with byte-identical output (#97: two piped ffmpeg
-stages, looped constant-zoom stills), and multiple hook windows per track (#52).
+stages, looped constant-zoom stills), multiple hook windows per track (#52), and the
+posting kit (#53: thumbnails + post text beside every render).
 
-Next, in order: the posting kit (#53), studio clip management (#105), render speed
+Next, in order: studio clip management (#105), render speed
 part 2 (#108: changes that alter pixels, so each needs review on real beats), clip
 in-points and speed ramps (#109), and section detection (#11).
 

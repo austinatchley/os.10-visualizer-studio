@@ -86,7 +86,8 @@ Rules:
     "tempo_multiplier": 1,
     "cuts": [4.2, 12.8, 21.4],
     "hook": { "start": 32.0, "end": 76.0 }
-  }
+  },
+  "post": { "title": null, "description": null, "tags": null }
 }
 ```
 
@@ -386,7 +387,16 @@ out/<id>/                # id = track folder name
   <id>_16x9.mp4        # full track
   <id>_9x16_hook.mp4   # 30–60s excerpt
   <id>_1x1_hook.mp4    # 30–60s excerpt
+  <id>_*.jpg           # one thumbnail per video: 1280x720 / 1080x1920 / 1080x1080
+  <id>_post.txt|json   # posting kit: title, description, hashtags, videos (#53)
 ```
+
+The posting kit (`vp/post.py`) is written after every CLI render and studio export,
+for the variants that exist on disk. Each thumbnail is the finished video's frame at
+the loudest beat that sits clear of the crossfades and the start/end fades (a
+`fill`-ed `post` template supplies the text; see README "Post"). Thumbnails are
+regenerated only when the video is newer; the text files are rewritten only when they
+change.
 
 Slug = lowercased title with non-alphanumerics collapsed to `-`. Override the root with
 `--out`. `--debug` copies the beatmap and chosen hook window next to the outputs.
@@ -554,7 +564,9 @@ visualizer-pipeline/
   byte-identical.
 - **Post-M5 — Multiple hooks (#52):** `hook.count` / `--hooks N` renders the top N
   auto windows (at most 25% overlap) as `_hook1`..`_hookN`; hook 1 never moves (§4.3).
-- **Next, in order:** the posting kit (#53), studio clip
-  management (#105), render speed part 2 (#108; pixel-changing, needs review on real
+- **Post-M5 — Posting kit (#53):** a thumbnail per video plus `<id>_post.txt`/`.json`
+  (title, description, hashtags from BPM/key/metadata, `post` templates) beside every
+  render (§6).
+- **Next, in order:** studio clip management (#105), render speed part 2 (#108; pixel-changing, needs review on real
   beats), clip in-points and speed ramps (#109), and section detection (#11; the
   regression tracks show the intro → verse change gets no cut).
