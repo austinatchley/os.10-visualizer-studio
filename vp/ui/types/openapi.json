@@ -390,6 +390,235 @@
         }
       }
     },
+    "/api/tracks/{track_id}/media": {
+      "get": {
+        "summary": "Track Media",
+        "operationId": "track_media_api_tracks__track_id__media_get",
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Track Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tracks/{track_id}/clips/{name}": {
+      "get": {
+        "summary": "Track Clip",
+        "operationId": "track_clip_api_tracks__track_id__clips__name__get",
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Track Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The clip file",
+            "content": {
+              "video/*": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tracks/{track_id}/clips": {
+      "post": {
+        "summary": "Add Clips",
+        "operationId": "add_clips_api_tracks__track_id__clips_post",
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Track Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_clips_api_tracks__track_id__clips_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove Clips",
+        "operationId": "remove_clips_api_tracks__track_id__clips_delete",
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Track Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageNamesPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tracks/{track_id}/timeline": {
+      "put": {
+        "summary": "Set Timeline",
+        "description": "Save an explicit media order as `timeline`, or (order null) drop it\nand return to the auto mix.",
+        "operationId": "set_timeline_api_tracks__track_id__timeline_put",
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Track Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimelinePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tracks/{track_id}/metadata": {
       "put": {
         "summary": "Update Metadata",
@@ -793,6 +1022,23 @@
           "kind"
         ],
         "title": "AspectInfo"
+      },
+      "Body_add_clips_api_tracks__track_id__clips_post": {
+        "properties": {
+          "clips": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Clips"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clips"
+        ],
+        "title": "Body_add_clips_api_tracks__track_id__clips_post"
       },
       "Body_add_images_api_tracks__track_id__images_post": {
         "properties": {
@@ -1218,6 +1464,81 @@
           "ended"
         ],
         "title": "JobSummary"
+      },
+      "MediaItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ],
+            "title": "Kind"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "MediaItem"
+      },
+      "MediaState": {
+        "properties": {
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Images"
+          },
+          "clips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Clips"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/MediaItem"
+            },
+            "type": "array",
+            "title": "Timeline"
+          },
+          "timeline_mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual"
+            ],
+            "title": "Timeline Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "images",
+          "clips",
+          "timeline",
+          "timeline_mode"
+        ],
+        "title": "MediaState",
+        "description": "A track's visuals (#105): its images and clips, and the timeline the\nrender walks (the auto mix, or the manifest `timeline` when `manual`)."
       },
       "MetadataPayload": {
         "properties": {
@@ -2011,6 +2332,30 @@
         ],
         "title": "TextureEntry"
       },
+      "TimelinePayload": {
+        "properties": {
+          "order": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order"
+        ],
+        "title": "TimelinePayload",
+        "description": "A media order (bare image/clip names); None returns to the auto mix."
+      },
       "TrackDetail": {
         "properties": {
           "id": {
@@ -2062,6 +2407,13 @@
             "type": "integer",
             "title": "Image Count"
           },
+          "clip_count": {
+            "type": "integer",
+            "title": "Clip Count"
+          },
+          "media": {
+            "$ref": "#/components/schemas/MediaState"
+          },
           "style": {
             "$ref": "#/components/schemas/Style"
           },
@@ -2079,6 +2431,8 @@
           "audio",
           "images",
           "image_count",
+          "clip_count",
+          "media",
           "style",
           "hook"
         ],
@@ -2146,6 +2500,10 @@
             "type": "integer",
             "title": "Image Count"
           },
+          "clip_count": {
+            "type": "integer",
+            "title": "Clip Count"
+          },
           "preset": {
             "type": "string",
             "title": "Preset"
@@ -2159,6 +2517,7 @@
           "path",
           "audio",
           "image_count",
+          "clip_count",
           "preset"
         ],
         "title": "TrackSummary"

@@ -238,7 +238,8 @@ what a segment shows.
   the exact order instead of the auto mix. Segments cycle through it, and entries may
   repeat.
 - A clip ffmpeg cannot decode is skipped with a warning and the images take its
-  segments; `vp inspect` shows the timeline that will actually render. At least one image
+  segments; `vp inspect` shows the timeline that will actually render, and the studio
+  flags the clip. At least one image
   is always required.
 
 ### Hook
@@ -355,9 +356,14 @@ through the same `resolve_style` path, so an invalid value never reaches disk), 
 and the watermark font/opacity/size/stroke/position); set them in `track.json`, a
 preset, or with CLI flags. Studio edits keep whatever values they already have.
 
-An existing track's **Images** strip lives at the top of the track view: add images from
-disk, drag cards to reorder them (the order is written back to `track.json`), or remove a
-card (deletes the file). The track header has inline **title / artist / handle** fields
+An existing track's **Media** strip lives at the top of the track view and shows the
+timeline in render order (#105). **+ Images** and **+ Clips** add files (clips go to
+`clips/`), × removes a card and deletes its file, and clips are marked. A clip ffmpeg
+can't decode is flagged **broken** (hover for the reason); renders skip it. Dragging
+reorders: on a track without clips it rewrites the `images` order, as before. With
+clips it writes `timeline` to `track.json`, and **Use auto mix** removes it again.
+Adding or removing files keeps an explicit `timeline` or `clips` list valid: new files
+go at the end and deleted ones drop out. The track list and header show the clip count. The track header has inline **title / artist / handle** fields
 that write back to `track.json`; the track keeps its folder-based id, so renaming never
 moves outputs. **Delete
 track** removes the whole folder after a confirmation; running jobs for that track are

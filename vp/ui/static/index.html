@@ -39,13 +39,16 @@
 
         <div class="images-bar">
           <div class="images-head">
-            <h3>Images</h3>
+            <h3>Media</h3>
             <div class="images-actions">
-              <button id="add-images" class="btn small">+ Add</button>
+              <button id="add-images" class="btn small">+ Images</button>
               <input id="add-images-input" type="file" accept="image/*" multiple hidden>
+              <button id="add-clips" class="btn small">+ Clips</button>
+              <input id="add-clips-input" type="file" accept="video/*,.mkv" multiple hidden>
             </div>
           </div>
           <div id="image-grid" class="image-grid"></div>
+          <div id="media-mode" class="media-mode dim"></div>
         </div>
 
         <div class="preview-bar">

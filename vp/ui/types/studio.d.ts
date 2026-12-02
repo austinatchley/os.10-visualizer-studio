@@ -23,6 +23,8 @@ type StyleSaveResult = Schemas["StyleSaveResult"];
 type PreviewResult = Schemas["PreviewResult"];
 type JobCreated = Schemas["JobCreated"];
 type JobSummary = Schemas["JobSummary"];
+type MediaState = Schemas["MediaState"];
+type MediaItem = Schemas["MediaItem"];
 type JobStatus = JobSummary["status"];
 type PostKit = Schemas["PostKit"];
 

@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 
 from ..analyze import load_beatmap
 from ..aspects import ASPECTS
+from ..clips import clip_error
 from ..config import (
     DEFAULT_STYLE,
     STUDIO_LAYOUT,
@@ -34,12 +35,15 @@ from ..config import (
 )
 from ..manifest import (
     AUDIO_EXTS,
+    CLIP_EXTS,
     IMAGE_EXTS,
     IMAGES_DIRNAME,
+    clip_dir,
     discover_tracks,
     image_dir,
     is_track_folder,
     read_manifest,
+    scan_clips,
     scan_images,
     write_manifest,
 )
@@ -55,7 +59,7 @@ from ..post import (
 from ..render import RenderCancelled, plan_variants, render, window_for
 from ..status import is_current, render_fingerprint, sidecar_path
 from ..textures import resolve_texture, texture_library
-from ..track import load_track, slugify
+from ..track import load_track, media_kind, slugify
 from .models import (
     BootData,
     CreatedTrack,
@@ -67,6 +71,7 @@ from .models import (
     JobCancelled,
     JobCreated,
     JobSummary,
+    MediaState,
     MetadataPayload,
     MetadataResult,
     OrderPayload,
@@ -77,6 +82,7 @@ from .models import (
     Style,
     StylePayload,
     StyleSaveResult,
+    TimelinePayload,
     TrackDetail,
     TrackError,
     TrackSummary,
@@ -144,6 +150,100 @@ def _persist_order(folder: Path, names: list[str]) -> None:
     manifest = read_manifest(folder)
     manifest["images"] = rel
     write_manifest(folder, manifest)
+
+
+def _check_clip_names(uploads: list[UploadFile]) -> None:
+    """400 if any named upload is not a supported video type."""
+    bad = [
+        f.filename
+        for f in uploads
+        if f.filename and Path(f.filename).suffix.lower() not in CLIP_EXTS
+    ]
+    if bad:
+        allowed = ", ".join(sorted(CLIP_EXTS))
+        raise HTTPException(
+            status_code=400,
+            detail=f"clips must be one of: {allowed} (got {', '.join(bad)})",
+        )
+
+
+def _save_uploads(uploads: list[UploadFile], dest: Path) -> list[str]:
+    """Write uploads into `dest` under sanitized, non-clobbering names."""
+    dest.mkdir(exist_ok=True)
+    added: list[str] = []
+    for f in uploads:
+        if not f.filename:
+            continue
+        base = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(f.filename).name)
+        name, n = base, 2
+        while (dest / name).exists():
+            stem, _, ext = base.rpartition(".")
+            name = f"{stem}-{n}.{ext}" if ext else f"{base}-{n}"
+            n += 1
+        with (dest / name).open("wb") as fh:
+            shutil.copyfileobj(f.file, fh)
+        added.append(name)
+    return added
+
+
+def _rel(folder: Path, path: Path) -> str:
+    return path.relative_to(folder).as_posix()
+
+
+def _media_rels(folder: Path, manifest: dict) -> tuple[list[str], list[str]]:
+    """Root-relative paths of the images and clips that exist, in list order."""
+    if manifest.get("images") is not None:
+        images = [str(p) for p in manifest["images"] if (folder / str(p)).is_file()]
+    else:
+        images = [_rel(folder, p) for p in scan_images(folder)]
+    if manifest.get("clips") is not None:
+        clips = [str(p) for p in manifest["clips"] if (folder / str(p)).is_file()]
+    else:
+        clips = [_rel(folder, p) for p in scan_clips(folder)]
+    return images, clips
+
+
+def _sync_media(folder: Path) -> None:
+    """Keep the manifest's explicit `clips` and `timeline` lists valid after
+    files are added or removed (#105): drop entries whose file is gone, and
+    append new files at the end. A timeline that empties out is removed, which
+    returns the track to the auto mix."""
+    manifest = read_manifest(folder)
+    before = dict(manifest)
+    if manifest.get("clips") is not None:
+        listed = [str(p) for p in manifest["clips"] if (folder / str(p)).is_file()]
+        on_disk = [_rel(folder, p) for p in scan_clips(folder)]
+        manifest["clips"] = listed + [p for p in on_disk if p not in listed]
+    if manifest.get("timeline") is not None:
+        images, clips = _media_rels(folder, manifest)
+        current = images + clips
+        kept = [str(p) for p in manifest["timeline"] if str(p) in current]
+        timeline = kept + [p for p in current if p not in kept]
+        if timeline:
+            manifest["timeline"] = timeline
+        else:
+            manifest.pop("timeline")
+    if manifest != before:
+        write_manifest(folder, manifest)
+
+
+def _media_state(track) -> dict:
+    """The studio's view of a track's visuals; clips are decode-probed (cached)."""
+
+    def item(path: Path) -> dict:
+        kind = media_kind(path)
+        return {
+            "name": path.name,
+            "kind": kind,
+            "error": clip_error(path) if kind == "video" else None,
+        }
+
+    return {
+        "images": [p.name for p in track.images],
+        "clips": [p.name for p in track.clips],
+        "timeline": [item(p) for p in track.media],
+        "timeline_mode": "manual" if read_manifest(track.root).get("timeline") else "auto",
+    }
 
 
 @dataclass
@@ -401,6 +501,7 @@ def create_app(
                         "path": str(folder),
                         "audio": track.audio.name,
                         "image_count": len(track.images),
+                        "clip_count": len(track.clips),
                         "preset": track.style.get("preset"),
                     }
                 )
@@ -476,6 +577,8 @@ def create_app(
             "audio": track.audio.name,
             "images": [p.name for p in track.images],
             "image_count": len(track.images),
+            "clip_count": len(track.clips),
+            "media": _media_state(track),
             "style": track.style,
             "hook": track.hook,
         }
@@ -510,23 +613,10 @@ def create_app(
     async def add_images(track_id: str, images: list[UploadFile] = File(...)):
         track = _find_track(root, track_id)
         _check_image_names(images)
-        img_dir = track.root / IMAGES_DIRNAME
-        img_dir.mkdir(exist_ok=True)
         existing = _image_names(track.root)
-        added: list[str] = []
-        for f in images:
-            if not f.filename:
-                continue
-            base = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(f.filename).name)
-            name, n = base, 2
-            while (img_dir / name).exists():
-                stem, _, ext = base.rpartition(".")
-                name = f"{stem}-{n}.{ext}" if ext else f"{base}-{n}"
-                n += 1
-            with (img_dir / name).open("wb") as fh:
-                shutil.copyfileobj(f.file, fh)
-            added.append(name)
+        added = _save_uploads(images, track.root / IMAGES_DIRNAME)
         _persist_order(track.root, existing + [n for n in added if n not in existing])
+        _sync_media(track.root)
         return {"added": added, "images": _image_names(track.root)}
 
     @app.delete("/api/tracks/{track_id}/images", response_model=ImagesRemoved)
@@ -546,6 +636,7 @@ def create_app(
             manifest = read_manifest(track.root)
             manifest.pop("images", None)
             write_manifest(track.root, manifest)
+        _sync_media(track.root)
         return {"removed": payload.names, "images": remaining}
 
     @app.put("/api/tracks/{track_id}/images", response_model=ImageOrder)
@@ -560,6 +651,64 @@ def create_app(
             )
         _persist_order(track.root, order)
         return {"images": order}
+
+    @app.get("/api/tracks/{track_id}/media", response_model=MediaState)
+    def track_media(track_id: str):
+        return _media_state(_find_track(root, track_id))
+
+    @app.get(
+        "/api/tracks/{track_id}/clips/{name}",
+        response_class=FileResponse,
+        responses={200: {"content": {"video/*": {}}, "description": "The clip file"}},
+    )
+    def track_clip(track_id: str, name: str):
+        track = _find_track(root, track_id)
+        if Path(name).name != name:
+            raise HTTPException(status_code=400, detail="invalid clip name")
+        for p in track.clips:
+            if p.name == name and p.is_file():
+                return FileResponse(str(p))
+        raise HTTPException(status_code=404, detail=f"clip {name!r} not found")
+
+    @app.post("/api/tracks/{track_id}/clips", response_model=MediaState)
+    async def add_clips(track_id: str, clips: list[UploadFile] = File(...)):
+        track = _find_track(root, track_id)
+        _check_clip_names(clips)
+        _save_uploads(clips, clip_dir(track.root))
+        _sync_media(track.root)
+        return _media_state(_find_track(root, track_id))
+
+    @app.delete("/api/tracks/{track_id}/clips", response_model=MediaState)
+    def remove_clips(track_id: str, payload: ImageNamesPayload):
+        track = _find_track(root, track_id)
+        by_name = {p.name: p for p in track.clips}
+        for name in payload.names:
+            p = by_name.get(Path(name).name)
+            if p is not None and p.is_file() and track.root in p.resolve().parents:
+                p.unlink()
+        _sync_media(track.root)
+        return _media_state(_find_track(root, track_id))
+
+    @app.put("/api/tracks/{track_id}/timeline", response_model=MediaState)
+    def set_timeline(track_id: str, payload: TimelinePayload):
+        """Save an explicit media order as `timeline`, or (order null) drop it
+        and return to the auto mix."""
+        track = _find_track(root, track_id)
+        manifest = read_manifest(track.root)
+        if payload.order is None:
+            manifest.pop("timeline", None)
+        else:
+            by_name = {p.name: p for p in [*track.images, *track.clips]}
+            # Entries may repeat (a hand-written timeline can), but every image
+            # and clip must appear, and nothing else may.
+            if set(payload.order) != set(by_name):
+                raise HTTPException(
+                    status_code=400,
+                    detail="order must list every image and clip (and nothing else)",
+                )
+            manifest["timeline"] = [_rel(track.root, by_name[n]) for n in payload.order]
+        write_manifest(track.root, manifest)
+        return _media_state(_find_track(root, track_id))
 
     @app.put("/api/tracks/{track_id}/metadata", response_model=MetadataResult)
     def update_metadata(track_id: str, payload: MetadataPayload):

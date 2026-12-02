@@ -110,6 +110,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tracks/{track_id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Track Media */
+        get: operations["track_media_api_tracks__track_id__media_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tracks/{track_id}/clips/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Track Clip */
+        get: operations["track_clip_api_tracks__track_id__clips__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tracks/{track_id}/clips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Clips */
+        post: operations["add_clips_api_tracks__track_id__clips_post"];
+        /** Remove Clips */
+        delete: operations["remove_clips_api_tracks__track_id__clips_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tracks/{track_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Timeline
+         * @description Save an explicit media order as `timeline`, or (order null) drop it
+         *     and return to the auto mix.
+         */
+        put: operations["set_timeline_api_tracks__track_id__timeline_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tracks/{track_id}/metadata": {
         parameters: {
             query?: never;
@@ -262,6 +335,11 @@ export interface components {
             /** Kind */
             kind: string;
         };
+        /** Body_add_clips_api_tracks__track_id__clips_post */
+        Body_add_clips_api_tracks__track_id__clips_post: {
+            /** Clips */
+            clips: string[];
+        };
         /** Body_add_images_api_tracks__track_id__images_post */
         Body_add_images_api_tracks__track_id__images_post: {
             /** Images */
@@ -402,6 +480,36 @@ export interface components {
             started: number | null;
             /** Ended */
             ended: number | null;
+        };
+        /** MediaItem */
+        MediaItem: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "video";
+            /** Error */
+            error?: string | null;
+        };
+        /**
+         * MediaState
+         * @description A track's visuals (#105): its images and clips, and the timeline the
+         *     render walks (the auto mix, or the manifest `timeline` when `manual`).
+         */
+        MediaState: {
+            /** Images */
+            images: string[];
+            /** Clips */
+            clips: string[];
+            /** Timeline */
+            timeline: components["schemas"]["MediaItem"][];
+            /**
+             * Timeline Mode
+             * @enum {string}
+             */
+            timeline_mode: "auto" | "manual";
         };
         /** MetadataPayload */
         MetadataPayload: {
@@ -811,6 +919,14 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * TimelinePayload
+         * @description A media order (bare image/clip names); None returns to the auto mix.
+         */
+        TimelinePayload: {
+            /** Order */
+            order: string[] | null;
+        };
         /** TrackDetail */
         TrackDetail: {
             /** Id */
@@ -829,6 +945,9 @@ export interface components {
             images: string[];
             /** Image Count */
             image_count: number;
+            /** Clip Count */
+            clip_count: number;
+            media: components["schemas"]["MediaState"];
             style: components["schemas"]["Style"];
             hook: components["schemas"]["Hook"];
         };
@@ -860,6 +979,8 @@ export interface components {
             audio: string;
             /** Image Count */
             image_count: number;
+            /** Clip Count */
+            clip_count: number;
             /** Preset */
             preset: string;
         };
@@ -1175,6 +1296,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImagesRemoved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_media_api_tracks__track_id__media_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_clip_api_tracks__track_id__clips__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The clip file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/*": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_clips_api_tracks__track_id__clips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_clips_api_tracks__track_id__clips_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_clips_api_tracks__track_id__clips_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageNamesPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_timeline_api_tracks__track_id__timeline_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimelinePayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaState"];
                 };
             };
             /** @description Validation Error */

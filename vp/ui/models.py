@@ -90,6 +90,12 @@ class OrderPayload(BaseModel):
     order: list[str]
 
 
+class TimelinePayload(BaseModel):
+    """A media order (bare image/clip names); None returns to the auto mix."""
+
+    order: list[str] | None
+
+
 class RenderPayload(BaseModel):
     aspect: str = "vertical"
     aspects: list[str] | None = None
@@ -139,6 +145,7 @@ class TrackSummary(BaseModel):
     path: str
     audio: str
     image_count: int
+    clip_count: int
     preset: str
 
 
@@ -167,6 +174,22 @@ class Hook(BaseModel):
     count: int
 
 
+class MediaItem(BaseModel):
+    name: str  # bare file name; images and clips never share one (different extensions)
+    kind: Literal["image", "video"]
+    error: str | None = None  # why a clip can't be decoded (it's skipped in renders)
+
+
+class MediaState(BaseModel):
+    """A track's visuals (#105): its images and clips, and the timeline the
+    render walks (the auto mix, or the manifest `timeline` when `manual`)."""
+
+    images: list[str]
+    clips: list[str]
+    timeline: list[MediaItem]
+    timeline_mode: Literal["auto", "manual"]
+
+
 class TrackDetail(BaseModel):
     id: str
     title: str
@@ -176,6 +199,8 @@ class TrackDetail(BaseModel):
     audio: str
     images: list[str]
     image_count: int
+    clip_count: int
+    media: MediaState
     style: Style
     hook: Hook
 
