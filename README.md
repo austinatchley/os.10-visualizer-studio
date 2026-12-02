@@ -368,6 +368,11 @@ up-to-date skip that matches the CLI's idempotency exactly, per-job cancel for q
 running renders, and in-browser playback of finished videos. **Export** queues all three
 aspects (9:16 and 1:1 hooks first, then the full 16:9); exports run one at a time.
 
+The **Post** panel below Export edits the posting kit's `post` templates (title,
+description, hashtags; they autosave to `track.json`), shows the filled-in title and
+caption with **Copy** buttons, and shows each exported video's thumbnail (click one to
+open the video). Every export refreshes the kit.
+
 ## Outputs
 
 ```

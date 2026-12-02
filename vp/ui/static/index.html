@@ -66,6 +66,39 @@
           <button id="export" class="btn primary">Export 9:16 · 1:1 · 16:9</button>
         </div>
         <div id="jobs" class="jobs"></div>
+
+        <div class="post-head">
+          <h3>Post</h3>
+          <span class="dim">Written beside every export as <code>&lt;id&gt;_post.txt</code></span>
+        </div>
+        <div class="post-bar">
+          <div class="post-edit">
+            <label class="field">
+              <span>Title</span>
+              <input id="post-title" type="text" aria-label="Post title">
+            </label>
+            <label class="field">
+              <span>Description</span>
+              <textarea id="post-description" rows="4" aria-label="Post description"></textarea>
+            </label>
+            <label class="field">
+              <span>Hashtags <span class="dim">(after the title and artist tags)</span></span>
+              <input id="post-tags" type="text" aria-label="Hashtags">
+            </label>
+            <p class="dim post-hint">Use {title}, {artist}, {handle}. Empty fields use the default.</p>
+          </div>
+          <div class="post-out">
+            <div class="post-block">
+              <div class="post-block-head"><span>Title</span><button id="copy-title" class="btn small">Copy</button></div>
+              <div id="post-out-title" class="post-text"></div>
+            </div>
+            <div class="post-block">
+              <div class="post-block-head"><span>Caption</span><button id="copy-caption" class="btn small">Copy</button></div>
+              <div id="post-out-caption" class="post-text"></div>
+            </div>
+            <div id="post-thumbs" class="post-thumbs"></div>
+          </div>
+        </div>
       </section>
 
       <section id="empty" class="hidden empty">

@@ -23,6 +23,7 @@ from .plan import Plan
 from .render import plan_for
 
 DEFAULT_TAGS = ("newmusic", "instrumental", "beats")  # sharing, not selling
+DEFAULT_TITLE = "{artist} - {title}"  # the " - " drops with no artist
 DEFAULT_DESCRIPTION = "{title}\nprod. {artist}\n{handle}"
 THUMB_SIZES = {
     "horizontal": (1280, 720),  # YouTube custom thumbnail
@@ -76,12 +77,7 @@ def post_text(track, beatmap: dict) -> dict:
     """Title, description, and hashtags for a track."""
     post = getattr(track, "post", None) or {}
     values = post_values(track, beatmap)
-    if post.get("title"):
-        title = fill(post["title"], values)
-    elif track.artist:
-        title = f"{track.artist} - {track.title}"
-    else:
-        title = track.title
+    title = fill(post.get("title") or DEFAULT_TITLE, values)
     description = fill(post.get("description") or DEFAULT_DESCRIPTION, values)
 
     generic = post.get("tags")
@@ -169,6 +165,25 @@ def _write_if_changed(path: Path, text: str) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text)
     os.replace(tmp, path)
+
+
+def kit_videos(variants) -> list[dict]:
+    """The rendered videos among `variants` (file exists) and their thumbnails
+    (None until the kit has made one), for listing without writing anything."""
+    videos = []
+    for variant in variants:
+        if not variant.path.exists():
+            continue
+        thumb = thumbnail_path(variant.path)
+        videos.append(
+            {
+                "aspect": variant.aspect.label,
+                "file": variant.path.name,
+                "thumbnail": thumb.name if thumb.exists() else None,
+                "hook": variant.hook_index if variant.is_hook else None,
+            }
+        )
+    return videos
 
 
 def format_post_txt(text: dict) -> str:

@@ -127,6 +127,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tracks/{track_id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Post Kit */
+        get: operations["post_kit_api_tracks__track_id__post_get"];
+        /**
+         * Save Post
+         * @description Save the post templates; empty fields fall back to the defaults. The
+         *     kit on disk is refreshed so post.txt matches what the studio shows.
+         */
+        put: operations["save_post_api_tracks__track_id__post_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tracks/{track_id}/style": {
         parameters: {
             query?: never;
@@ -405,6 +427,50 @@ export interface components {
         OrderPayload: {
             /** Order */
             order: string[];
+        };
+        /**
+         * PostKit
+         * @description A track's posting kit: its saved templates, the defaults they fall back
+         *     to, the filled-in text, and the exported videos with their thumbnails.
+         */
+        PostKit: {
+            templates: components["schemas"]["PostTemplates"];
+            defaults: components["schemas"]["PostTemplates"];
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Tags */
+            tags: string[];
+            /** Text */
+            text: string;
+            /** Videos */
+            videos: components["schemas"]["PostVideo"][];
+        };
+        /**
+         * PostTemplates
+         * @description The `post` section of track.json (#53); None means the default.
+         */
+        PostTemplates: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+        };
+        /** PostVideo */
+        PostVideo: {
+            /** Aspect */
+            aspect: string;
+            /** File */
+            file: string;
+            /** Url */
+            url: string;
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Hook */
+            hook: number | null;
         };
         /** PreviewResult */
         PreviewResult: {
@@ -1144,6 +1210,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_kit_api_tracks__track_id__post_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostKit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_post_api_tracks__track_id__post_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostTemplates"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostKit"];
                 };
             };
             /** @description Validation Error */

@@ -368,3 +368,26 @@ h3 { margin: 1.2rem 0 0.6rem; font-size: 0.85rem; text-transform: uppercase; let
 .toast.ok { border-color: var(--ok); color: var(--ok); }
 
 #status.busy::before { content: "● "; color: var(--accent); }
+
+.post-head { display: flex; align-items: baseline; gap: 0.8rem; }
+.post-head h3 { margin: 1.2rem 0 0.6rem; }
+.post-head .dim { font-size: 0.8rem; }
+.post-bar {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem;
+  padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 2rem;
+}
+.post-edit .field input, .post-edit .field textarea {
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 0.5rem 0.6rem; font: inherit; font-size: 0.9rem; resize: vertical;
+}
+.post-hint { font-size: 0.75rem; margin: 0; }
+.post-out { display: flex; flex-direction: column; gap: 0.6rem; }
+.post-block { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.6rem; }
+.post-block-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.75rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.3rem; }
+.post-text { white-space: pre-wrap; font-size: 0.9rem; }
+.post-thumbs { display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap; }
+.post-thumb { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.75rem; color: var(--dim); text-decoration: none; }
+.post-thumb img { height: 140px; border-radius: 4px; border: 1px solid var(--border); display: block; }
+.post-thumbs .dim { font-size: 0.8rem; }
+@media (max-width: 900px) { .post-bar { grid-template-columns: 1fr; } }

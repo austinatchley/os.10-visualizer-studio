@@ -7,6 +7,7 @@
 //   01-studio.png    the whole studio with the track selected
 //   02-preview.png   the preview grid (all three aspects)
 //   03-controls.png  the style controls
+//   04-post.png      the Post panel (posting kit text and thumbnails)
 //
 // Usage:
 //   node scripts/screenshot_ui.mjs [--tracks fixtures] [--track d_short]
@@ -199,6 +200,7 @@ async function main() {
       ["01-studio.png", () => page.screenshot({ path: join(out, "01-studio.png"), fullPage: true })],
       ["02-preview.png", () => page.locator("#preview-grid").screenshot({ path: join(out, "02-preview.png") })],
       ["03-controls.png", () => shootContents(page, "#style-controls", join(out, "03-controls.png"))],
+      ["04-post.png", () => page.locator(".post-bar").screenshot({ path: join(out, "04-post.png") })],
     ];
     for (const [name, take] of shots) {
       await take();

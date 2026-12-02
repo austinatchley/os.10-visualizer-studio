@@ -378,6 +378,10 @@ and exports byte-identical to a headless run. Key constraints:
 - **Playback only after completion.** Job summaries expose `url` only for `done`/
   `skipped` renders; publishing it mid-render let the browser latch onto a partially
   written mp4 that never recovered.
+- **Post panel (#53).** `GET /api/tracks/{id}/post` returns the posting kit: saved
+  `post` templates, their defaults, the filled-in title/description/hashtags, and the
+  exported videos with thumbnail URLs. `PUT` saves the templates (empty fields drop out,
+  so `track.json` keeps only what differs) and rewrites `post.txt`/`post.json` to match.
 - Optional dependency: `pip install -e ".[ui]"`. Base install is unchanged.
 
 ## 6. Outputs

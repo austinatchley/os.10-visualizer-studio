@@ -24,7 +24,14 @@ from fastapi.staticfiles import StaticFiles
 
 from ..analyze import load_beatmap
 from ..aspects import ASPECTS
-from ..config import DEFAULT_STYLE, STUDIO_LAYOUT, STYLE_FIELDS, preset_names, resolve_style
+from ..config import (
+    DEFAULT_STYLE,
+    STUDIO_LAYOUT,
+    STYLE_FIELDS,
+    preset_names,
+    resolve_post,
+    resolve_style,
+)
 from ..manifest import (
     AUDIO_EXTS,
     IMAGE_EXTS,
@@ -36,7 +43,15 @@ from ..manifest import (
     scan_images,
     write_manifest,
 )
-from ..post import write_post_kit
+from ..post import (
+    DEFAULT_DESCRIPTION,
+    DEFAULT_TAGS,
+    DEFAULT_TITLE,
+    format_post_txt,
+    kit_videos,
+    post_text,
+    write_post_kit,
+)
 from ..render import RenderCancelled, plan_variants, render, window_for
 from ..status import is_current, render_fingerprint, sidecar_path
 from ..textures import resolve_texture, texture_library
@@ -55,6 +70,8 @@ from .models import (
     MetadataPayload,
     MetadataResult,
     OrderPayload,
+    PostKit,
+    PostTemplates,
     PreviewResult,
     RenderPayload,
     Style,
@@ -168,13 +185,47 @@ def _prune_preview_jobs(out: Path, track_id: str, aspect: str, keep: Path) -> No
         sidecar_path(stale).unlink(missing_ok=True)
 
 
+KIT_ASPECTS = ["vertical", "square", "horizontal"]  # the studio's export order
+POST_DEFAULTS = {
+    "title": DEFAULT_TITLE,
+    "description": DEFAULT_DESCRIPTION,
+    "tags": list(DEFAULT_TAGS),
+}
+
+
 def _post_kit(track, beatmap: dict, out: Path) -> None:
-    """Refresh the track's posting kit (#53) after an export. Best effort: a
-    failed thumbnail never fails the export it describes."""
+    """Refresh the track's posting kit (#53) after an export or a text edit.
+    Best effort: a failed thumbnail never fails the export it describes."""
     try:
-        write_post_kit(track, beatmap, plan_variants(track, beatmap, out / track.id, list(ASPECTS)))
+        write_post_kit(track, beatmap, plan_variants(track, beatmap, out / track.id, KIT_ASPECTS))
     except Exception as exc:  # noqa: BLE001
         warnings.warn(f"posting kit for {track.id} failed: {exc}", stacklevel=2)
+
+
+def _post_kit_view(track, beatmap: dict, out: Path) -> dict:
+    """The studio's Post panel: templates, filled-in text, exported videos."""
+    text = post_text(track, beatmap)
+    variants = plan_variants(track, beatmap, out / track.id, KIT_ASPECTS)
+    base = f"/api/files/{track.id}"
+    videos = [
+        {
+            "aspect": v["aspect"],
+            "file": v["file"],
+            "url": f"{base}/{v['file']}",
+            "thumbnail_url": f"{base}/{v['thumbnail']}" if v["thumbnail"] else None,
+            "hook": v["hook"],
+        }
+        for v in kit_videos(variants)
+    ]
+    return {
+        "templates": {k: track.post.get(k) for k in ("title", "description", "tags")},
+        "defaults": POST_DEFAULTS,
+        "title": text["title"],
+        "description": text["description"],
+        "tags": text["tags"],
+        "text": format_post_txt(text),
+        "videos": videos,
+    }
 
 
 def _run_job(job: Job, root: Path, out: Path, textures: Path) -> None:
@@ -531,6 +582,38 @@ def create_app(
             "artist": updated.artist,
             "handle": updated.handle,
         }
+
+    @app.get("/api/tracks/{track_id}/post", response_model=PostKit)
+    def post_kit(track_id: str):
+        track = _find_track(root, track_id)
+        return _post_kit_view(track, load_beatmap(track), out)
+
+    @app.put("/api/tracks/{track_id}/post", response_model=PostKit)
+    def save_post(track_id: str, payload: PostTemplates):
+        """Save the post templates; empty fields fall back to the defaults. The
+        kit on disk is refreshed so post.txt matches what the studio shows."""
+        track = _find_track(root, track_id)
+        post = {}
+        for key in ("title", "description"):
+            value = (getattr(payload, key) or "").strip()
+            if value:
+                post[key] = value
+        if payload.tags is not None:
+            post["tags"] = [t.strip().lstrip("#") for t in payload.tags if t.strip().lstrip("#")]
+        try:
+            resolve_post(post)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        manifest = read_manifest(track.root)
+        if post:
+            manifest["post"] = post
+        else:
+            manifest.pop("post", None)
+        write_manifest(track.root, manifest)
+        track = load_track(track.root)
+        beatmap = load_beatmap(track)
+        _post_kit(track, beatmap, out)
+        return _post_kit_view(track, beatmap, out)
 
     @app.post("/api/tracks/{track_id}/style", response_model=StyleSaveResult)
     def save_style(track_id: str, payload: StylePayload):

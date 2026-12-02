@@ -74,6 +74,14 @@ class MetadataPayload(BaseModel):
     handle: str | None = None
 
 
+class PostTemplates(BaseModel):
+    """The `post` section of track.json (#53); None means the default."""
+
+    title: str | None = None
+    description: str | None = None
+    tags: list[str] | None = None
+
+
 class ImageNamesPayload(BaseModel):
     names: list[str]
 
@@ -195,6 +203,27 @@ class MetadataResult(BaseModel):
     title: str
     artist: str | None
     handle: str | None
+
+
+class PostVideo(BaseModel):
+    aspect: str
+    file: str
+    url: str
+    thumbnail_url: str | None
+    hook: int | None
+
+
+class PostKit(BaseModel):
+    """A track's posting kit: its saved templates, the defaults they fall back
+    to, the filled-in text, and the exported videos with their thumbnails."""
+
+    templates: PostTemplates
+    defaults: PostTemplates
+    title: str
+    description: str
+    tags: list[str]
+    text: str  # post.txt: title, description, hashtags
+    videos: list[PostVideo]
 
 
 class StyleSaveResult(BaseModel):
