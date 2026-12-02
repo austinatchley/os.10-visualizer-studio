@@ -118,8 +118,8 @@ Everything is optional. Only include what differs from the defaults.
     "hook": { "start": 32.0, "end": 76.0 }
   },
   "post": {
-    "title": "{artist} - {title} ({bpm} BPM)",
-    "description": "{title}\n{bpm} BPM · {key}\nprod. {artist}",
+    "title": "{title} (prod. {artist})",
+    "description": "{title}\nprod. {artist}",
     "tags": ["lofi", "typebeat"]
   }
 }
@@ -267,7 +267,8 @@ Precedence: defaults → preset → `track.json.style` → CLI flags.
 
 Every render also writes a posting kit (see Outputs). The optional `post` section
 shapes its text; with none set you get `<artist> - <title>`, a short description
-(title, BPM · key, `prod.` artist, handle), and hashtags.
+(title, `prod.` artist, handle), and hashtags. BPM and key go in the hashtags, not
+the description.
 
 - `title`, `description` — templates over `{title}`, `{artist}`, `{handle}`, `{bpm}`,
   and `{key}` (detected, e.g. `C# minor`). A line whose placeholders are all empty is

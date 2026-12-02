@@ -50,7 +50,7 @@ def test_hashtag():
 def test_post_text_defaults():
     text = post_text(_track(artist="os.trumentals", handle="@postbag"), BEATMAP)
     assert text["title"] == "os.trumentals - The Tip"
-    assert text["description"] == "The Tip\n99 BPM · C# minor\nprod. os.trumentals\n@postbag"
+    assert text["description"] == "The Tip\nprod. os.trumentals\n@postbag"
     assert text["tags"][:4] == ["#thetip", "#ostrumentals", "#99bpm", "#cminor"]
     assert "#instrumental" in text["tags"]
     assert text["bpm"] == 99.4 and text["key"] == "C# minor"
@@ -59,7 +59,7 @@ def test_post_text_defaults():
 def test_post_text_without_artist_or_key():
     text = post_text(_track(), {**BEATMAP, "key": None})
     assert text["title"] == "The Tip"
-    assert text["description"] == "The Tip\n99 BPM"  # no dangling " ·" or "prod."
+    assert text["description"] == "The Tip"  # no dangling "prod."
     assert text["key"] is None
     assert "#cminor" not in text["tags"]
 

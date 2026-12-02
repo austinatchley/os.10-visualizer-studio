@@ -23,7 +23,7 @@ from .plan import Plan
 from .render import plan_for
 
 DEFAULT_TAGS = ("beats", "instrumental", "producer")
-DEFAULT_DESCRIPTION = "{title}\n{bpm} BPM · {key}\nprod. {artist}\n{handle}"
+DEFAULT_DESCRIPTION = "{title}\nprod. {artist}\n{handle}"
 THUMB_SIZES = {
     "horizontal": (1280, 720),  # YouTube custom thumbnail
     "vertical": (1080, 1920),  # Reels / Shorts cover
