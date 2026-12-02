@@ -22,7 +22,7 @@ from .clips import playable
 from .plan import Plan
 from .render import plan_for
 
-DEFAULT_TAGS = ("beats", "instrumental", "producer")
+DEFAULT_TAGS = ("newmusic", "instrumental", "beats")  # sharing, not selling
 DEFAULT_DESCRIPTION = "{title}\nprod. {artist}\n{handle}"
 THUMB_SIZES = {
     "horizontal": (1280, 720),  # YouTube custom thumbnail
@@ -88,8 +88,6 @@ def post_text(track, beatmap: dict) -> dict:
     candidates = [
         hashtag(track.title),
         hashtag(track.artist),
-        hashtag(f"{values['bpm']}bpm") if values["bpm"] else None,
-        hashtag(values["key"]),
         *(hashtag(t) for t in (DEFAULT_TAGS if generic is None else generic)),
     ]
     tags = list(dict.fromkeys(t for t in candidates if t))

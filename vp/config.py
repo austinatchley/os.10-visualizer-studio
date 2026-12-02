@@ -703,7 +703,7 @@ def resolve_post(manifest: dict | None) -> dict:
 
     `title` and `description` are templates over `{title}`, `{artist}`,
     `{handle}`, `{bpm}`, and `{key}`; `tags` replaces the generic hashtags (the
-    title, artist, BPM, and key tags are always added)."""
+    title and artist tags are always added first)."""
     post = dict(manifest or {})
     unknown = set(post) - set(POST_KEYS)
     if unknown:

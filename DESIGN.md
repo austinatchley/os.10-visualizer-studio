@@ -565,7 +565,7 @@ visualizer-pipeline/
 - **Post-M5 — Multiple hooks (#52):** `hook.count` / `--hooks N` renders the top N
   auto windows (at most 25% overlap) as `_hook1`..`_hookN`; hook 1 never moves (§4.3).
 - **Post-M5 — Posting kit (#53):** a thumbnail per video plus `<id>_post.txt`/`.json`
-  (title, description, hashtags from BPM/key/metadata, `post` templates) beside every
+  (title, description, hashtags from the metadata and `post` templates) beside every
   render (§6).
 - **Next, in order:** studio clip management (#105), render speed part 2 (#108; pixel-changing, needs review on real
   beats), clip in-points and speed ramps (#109), and section detection (#11; the

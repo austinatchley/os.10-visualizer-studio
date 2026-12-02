@@ -120,7 +120,7 @@ Everything is optional. Only include what differs from the defaults.
   "post": {
     "title": "{title} (prod. {artist})",
     "description": "{title}\nprod. {artist}",
-    "tags": ["lofi", "typebeat"]
+    "tags": ["lofi", "chillbeats"]
   }
 }
 ```
@@ -267,14 +267,14 @@ Precedence: defaults → preset → `track.json.style` → CLI flags.
 
 Every render also writes a posting kit (see Outputs). The optional `post` section
 shapes its text; with none set you get `<artist> - <title>`, a short description
-(title, `prod.` artist, handle), and hashtags. BPM and key go in the hashtags, not
-the description.
+(title, `prod.` artist, handle), and hashtags. The kit is for sharing music, not
+selling beats, so BPM and key stay out of the text.
 
 - `title`, `description` — templates over `{title}`, `{artist}`, `{handle}`, `{bpm}`,
   and `{key}` (detected, e.g. `C# minor`). A line whose placeholders are all empty is
   dropped, and a separator left hanging by an empty value is trimmed.
-- `tags` — replaces the generic hashtags (`#beats #instrumental #producer`). Tags for
-  the title, artist, BPM, and key are always added first.
+- `tags` — replaces the generic hashtags (`#newmusic #instrumental #beats`). Tags for
+  the title and artist are always added first.
 
 ## Commands
 
