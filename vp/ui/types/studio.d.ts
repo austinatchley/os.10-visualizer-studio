@@ -24,6 +24,7 @@ type PreviewResult = Schemas["PreviewResult"];
 type JobCreated = Schemas["JobCreated"];
 type JobSummary = Schemas["JobSummary"];
 type JobStatus = JobSummary["status"];
+type PostKit = Schemas["PostKit"];
 
 /** A /api/tracks entry; `error` is only set on entries that failed to load. */
 type TrackListEntry = (TrackSummary & { error?: undefined }) | TrackError;
@@ -58,6 +59,8 @@ interface StudioState {
   current: TrackDetail | null;
   model: Style;
   jobRows?: Record<string, JobRow>;
+  /** The open track's posting kit, once loaded (#53). */
+  post?: PostKit;
   dropFiles: File[];
 }
 

@@ -437,6 +437,8 @@ async function deleteTrack() {
 
 /** @param {string} id */
 async function selectTrack(id) {
+  await flushPostSave();
+  state.post = undefined;
   setBusy(true, "loading…");
   try {
     /** @type {TrackDetail} */
@@ -453,6 +455,7 @@ async function selectTrack(id) {
     setStatusLine();
     $("#track").classList.remove("hidden");
     $("#empty").classList.add("hidden");
+    loadPost();
     await preview();
   } catch (err) {
     toast(err.message, "error");
@@ -605,9 +608,132 @@ async function saveMetadata() {
     await loadTrackList();
     setStatusLine();
     if (renamed) schedulePreview();
+    loadPost(false);
     $("#status").textContent = "metadata saved";
   } catch (err) {
     toast(err.message, "error");
+  }
+}
+
+// --- Post (#53): the text and thumbnails written beside every export ----------
+
+let postSaveId = 0;
+/** @type {string | null} the track a pending post save belongs to */
+let postSaveTrack = null;
+
+/** @param {string} sel */
+const postField = (sel) => /** @type {HTMLInputElement | HTMLTextAreaElement} */ ($(sel));
+
+/** @param {string | null | undefined} text */
+function parseTags(text) {
+  const tags = (text || "").split(/[\s,]+/).map((t) => t.replace(/^#+/, "")).filter(Boolean);
+  return tags.length ? tags : null;
+}
+
+/** @param {string[] | null | undefined} tags */
+const formatTags = (tags) => (tags || []).map((t) => `#${t}`).join(" ");
+
+/** @param {PostKit} kit */
+function caption(kit) {
+  return [kit.description, kit.tags.join(" ")].filter(Boolean).join("\n\n");
+}
+
+/**
+ * @param {PostKit} kit
+ * @param {boolean} fillInputs replace the editor fields (not while the user types)
+ */
+function renderPost(kit, fillInputs) {
+  state.post = kit;
+  if (fillInputs) {
+    postField("#post-title").value = kit.templates.title || "";
+    postField("#post-description").value = kit.templates.description || "";
+    postField("#post-tags").value = formatTags(kit.templates.tags);
+    postField("#post-title").placeholder = kit.defaults.title || "";
+    postField("#post-description").placeholder = kit.defaults.description || "";
+    postField("#post-tags").placeholder = formatTags(kit.defaults.tags);
+  }
+  $("#post-out-title").textContent = kit.title;
+  $("#post-out-caption").textContent = caption(kit);
+  const thumbs = $("#post-thumbs");
+  thumbs.innerHTML = "";
+  const withThumbs = kit.videos.filter((v) => v.thumbnail_url);
+  if (!withThumbs.length) {
+    thumbs.innerHTML = `<span class="dim">Export to make the thumbnails.</span>`;
+    return;
+  }
+  for (const v of withThumbs) {
+    const a = document.createElement("a");
+    a.className = "post-thumb";
+    a.href = v.url;
+    a.target = "_blank";
+    a.title = `${v.file} (opens the video)`;
+    const img = document.createElement("img");
+    img.src = `${v.thumbnail_url}?t=${Date.now()}`;
+    img.alt = `${v.aspect} thumbnail`;
+    const label = document.createElement("span");
+    const numbered = kit.videos.some((o) => o.aspect === v.aspect && (o.hook ?? 0) > 1);
+    label.textContent = !v.hook ? v.aspect : numbered ? `${v.aspect} · hook ${v.hook}` : `${v.aspect} · hook`;
+    a.append(img, label);
+    thumbs.appendChild(a);
+  }
+}
+
+/** @param {boolean} [fillInputs] */
+async function loadPost(fillInputs = true) {
+  const id = state.current?.id;
+  if (!id) return;
+  try {
+    /** @type {PostKit} */
+    const kit = await api(`/api/tracks/${encodeURIComponent(id)}/post`);
+    if (state.current?.id === id) renderPost(kit, fillInputs);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+function schedulePostSave() {
+  if (!state.current) return;
+  clearTimeout(postSaveId);
+  postSaveTrack = state.current.id;
+  postSaveId = setTimeout(savePost, 600);
+}
+
+// Save a pending edit now, before the fields change to another track's.
+async function flushPostSave() {
+  if (postSaveTrack === null) return;
+  clearTimeout(postSaveId);
+  await savePost();
+}
+
+async function savePost() {
+  const id = postSaveTrack;
+  postSaveTrack = null;
+  if (!id) return;
+  const body = {
+    title: postField("#post-title").value.trim() || null,
+    description: postField("#post-description").value.trim() || null,
+    tags: parseTags(postField("#post-tags").value),
+  };
+  try {
+    /** @type {PostKit} */
+    const kit = await api(`/api/tracks/${encodeURIComponent(id)}/post`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    });
+    if (state.current?.id === id) renderPost(kit, false);
+    $("#status").textContent = "post saved";
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+/** @param {string} text */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("copied");
+  } catch (_) {
+    toast("copy failed: select the text instead", "error");
   }
 }
 
@@ -713,6 +839,10 @@ async function pollJobs() {
     if (j.url && (j.url !== row.url || justFinished)) {
       row.url = j.url;
       playVideo(row.video, `${j.url}?t=${Date.now()}`);
+    }
+    const settled = j.status === "done" || j.status === "skipped";
+    if (!j.preview && settled && row.lastStatus !== j.status && j.track === state.current?.id) {
+      loadPost(false); // the export refreshed the kit: show its thumbnails
     }
     row.lastStatus = j.status;
   }
@@ -897,6 +1027,11 @@ async function init() {
   );
   $("#preview").addEventListener("click", preview);
   $("#export").addEventListener("click", exportAll);
+  ["#post-title", "#post-description", "#post-tags"].forEach((sel) =>
+    $(sel).addEventListener("input", schedulePostSave)
+  );
+  $("#copy-title").addEventListener("click", () => copyText(state.post?.title || ""));
+  $("#copy-caption").addEventListener("click", () => state.post && copyText(caption(state.post)));
   $("#new-project").addEventListener("click", openModal);
   $("#modal-close").addEventListener("click", closeModal);
   $("#create-track").addEventListener("click", createProject);

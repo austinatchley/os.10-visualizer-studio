@@ -693,3 +693,26 @@ def resolve_overrides(manifest: dict | None, flags: dict | None = None) -> dict:
             raise ValueError(f"invalid cuts override: {exc}") from None
 
     return merged
+
+
+POST_KEYS = ("title", "description", "tags")
+
+
+def resolve_post(manifest: dict | None) -> dict:
+    """Validate the optional `post` section of `track.json`.
+
+    `title` and `description` are templates over `{title}`, `{artist}`,
+    `{handle}`, `{bpm}`, and `{key}`; `tags` replaces the generic hashtags (the
+    title and artist tags are always added first)."""
+    post = dict(manifest or {})
+    unknown = set(post) - set(POST_KEYS)
+    if unknown:
+        raise ValueError(f"unknown post keys in track.json: {sorted(unknown)}")
+    for key in ("title", "description"):
+        if post.get(key) is not None and not isinstance(post[key], str):
+            raise ValueError(f"post.{key} must be a string")
+    tags = post.get("tags")
+    if tags is not None:
+        if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+            raise ValueError("post.tags must be a list of strings")
+    return post

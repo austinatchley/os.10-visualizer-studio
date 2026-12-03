@@ -43,7 +43,7 @@ scripts/publish_screenshots.sh                # pushes them, prints the Markdown
 
 `screenshot_ui.mjs` starts `vp ui` on `fixtures/` (`--tracks`), selects `d_short`
 (`--track`), waits for that track's three-aspect preview, pauses every preview at
-2 s (`--at`), and saves `01-studio.png`, `02-preview.png` and `03-controls.png` at
+2 s (`--at`), and saves `01-studio.png`, `02-preview.png`, `03-controls.png` and `04-post.png` at
 2x. Previews render into a temp dir, never `out/`. Pick the track that shows the
 change best: for example, a track with `clips/` for clip work.
 

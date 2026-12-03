@@ -796,3 +796,58 @@ def test_committed_openapi_schema_is_current():
         "vp/ui/types/openapi.json is stale; run `python scripts/gen_api_types.py` "
         "and commit openapi.json + api.d.ts"
     )
+
+
+def test_export_job_writes_post_kit(client):
+    """An export refreshes the track's posting kit (#53); previews don't."""
+    out = Path(client.app.state.out) / "demo_track"
+    body = {"aspect": "vertical", "style": {"preset": "datahud"}, "preview": True}
+    _wait_job(client, client.post("/api/tracks/demo_track/render", json=body).json()["id"])
+    assert not (out / "demo_track_post.json").exists()
+
+    body["preview"] = False
+    job = _wait_job(client, client.post("/api/tracks/demo_track/render", json=body).json()["id"])
+    assert job["status"] == "done", job.get("error")
+    data = json.loads((out / "demo_track_post.json").read_text())
+    assert [v["aspect"] for v in data["videos"]] == ["9x16"]
+    assert (out / data["videos"][0]["thumbnail"]).is_file()
+
+
+def test_post_kit_view_and_save(client):
+    """The studio's Post panel (#53): defaults, saved templates, filled text."""
+    kit = client.get("/api/tracks/demo_track/post").json()
+    assert kit["templates"] == {"title": None, "description": None, "tags": None}
+    assert kit["defaults"]["tags"] == ["newmusic", "instrumental", "beats"]
+    assert kit["videos"] == []  # nothing exported yet
+    assert kit["text"].startswith(kit["title"] + "\n\n")
+
+    body = {"title": "{title} (prod. {artist})", "description": "", "tags": ["#Lo Fi", "chill"]}
+    res = client.put("/api/tracks/demo_track/post", json=body)
+    assert res.status_code == 200, res.text
+    kit = res.json()
+    assert kit["templates"] == {
+        "title": body["title"],
+        "description": None,
+        "tags": ["Lo Fi", "chill"],
+    }
+    assert kit["tags"][-2:] == ["#lofi", "#chill"]
+    folder = Path(client.app.state.root) / "demo_track"
+    assert json.loads((folder / "track.json").read_text())["post"] == {
+        "title": body["title"],
+        "tags": ["Lo Fi", "chill"],
+    }
+
+    # Clearing every field drops the section: back to the defaults.
+    res = client.put("/api/tracks/demo_track/post", json={"title": " ", "tags": None})
+    assert res.json()["templates"]["title"] is None
+    assert "post" not in json.loads((folder / "track.json").read_text())
+
+
+def test_post_kit_lists_exported_videos(client):
+    body = {"aspect": "square", "style": {"preset": "datahud"}, "preview": False}
+    job = _wait_job(client, client.post("/api/tracks/demo_track/render", json=body).json()["id"])
+    assert job["status"] == "done", job.get("error")
+    kit = client.get("/api/tracks/demo_track/post").json()
+    [video] = kit["videos"]
+    assert video["aspect"] == "1x1" and video["url"] == f"/api/files/demo_track/{video['file']}"
+    assert client.get(video["thumbnail_url"]).headers["content-type"] == "image/jpeg"

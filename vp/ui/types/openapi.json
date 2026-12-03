@@ -439,6 +439,93 @@
         }
       }
     },
+    "/api/tracks/{track_id}/post": {
+      "get": {
+        "summary": "Post Kit",
+        "operationId": "post_kit_api_tracks__track_id__post_get",
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Track Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostKit"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Save Post",
+        "description": "Save the post templates; empty fields fall back to the defaults. The\nkit on disk is refreshed so post.txt matches what the studio shows.",
+        "operationId": "save_post_api_tracks__track_id__post_put",
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Track Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostTemplates"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostKit"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tracks/{track_id}/style": {
       "post": {
         "summary": "Save Style",
@@ -1228,6 +1315,144 @@
           "order"
         ],
         "title": "OrderPayload"
+      },
+      "PostKit": {
+        "properties": {
+          "templates": {
+            "$ref": "#/components/schemas/PostTemplates"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/PostTemplates"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "videos": {
+            "items": {
+              "$ref": "#/components/schemas/PostVideo"
+            },
+            "type": "array",
+            "title": "Videos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "templates",
+          "defaults",
+          "title",
+          "description",
+          "tags",
+          "text",
+          "videos"
+        ],
+        "title": "PostKit",
+        "description": "A track's posting kit: its saved templates, the defaults they fall back\nto, the filled-in text, and the exported videos with their thumbnails."
+      },
+      "PostTemplates": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          }
+        },
+        "type": "object",
+        "title": "PostTemplates",
+        "description": "The `post` section of track.json (#53); None means the default."
+      },
+      "PostVideo": {
+        "properties": {
+          "aspect": {
+            "type": "string",
+            "title": "Aspect"
+          },
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "hook": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hook"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aspect",
+          "file",
+          "url",
+          "thumbnail_url",
+          "hook"
+        ],
+        "title": "PostVideo"
       },
       "PreviewResult": {
         "properties": {
