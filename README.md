@@ -40,6 +40,12 @@ For the local web UI (optional):
 pip install -e ".[ui]"
 ```
 
+For uploading to YouTube and Instagram (optional, see [Publishing](#publishing)):
+
+```bash
+pip install -e ".[publish]"
+```
+
 ## Quickstart
 
 ```bash
@@ -285,6 +291,8 @@ vp inspect <track>                     # print style, hook windows + scores, cut
 vp render  <track> [options]           # render one track
 vp batch   <root>  [options]           # render every track folder under root
 vp ui      [options]                   # launch the local web studio (dark theme)
+vp auth    youtube|instagram           # sign in once for publishing
+vp publish <track> [options]           # upload renders to YouTube / Shorts / Instagram
 ```
 
 Common options for `inspect`, `render`, and `batch`:
@@ -405,6 +413,75 @@ If a track is shorter than the hook target, vertical/square render full-length a
 the same title never collide and renaming a title keeps its outputs. A custom `--out`
 nests by id: `<out>/<id>/...`.
 
+## Publishing
+
+`vp publish` uploads a rendered track using its posting kit, so it posts exactly what
+`vp render` made, with the kit's title, description, hashtags and thumbnail:
+
+| Target | Video | Notes |
+|---|---|---|
+| `youtube` | `<id>_16x9.mp4` | category Music, custom thumbnail (`<id>_16x9.jpg`) |
+| `shorts` | `<id>_9x16_hook.mp4` (hook 1) | YouTube makes a vertical video of 3 min or less a Short |
+| `instagram` | `<id>_9x16_hook.mp4` (hook 1) | a Reel shared to feed; the cover is the kit's thumbnail frame |
+
+```bash
+vp publish tracks/foo --dry-run            # show what would be posted; no network
+vp publish tracks/foo                      # YouTube + Shorts, private
+vp publish tracks/foo --public             # public, and Instagram too
+vp publish tracks/foo --to instagram --public
+```
+
+**Private first.** YouTube uploads are private unless you pass `--public`. Instagram has no
+private posts, so it is skipped unless you pass `--public`. Check the private uploads in
+YouTube Studio, then make them public there.
+
+**No double posts.** `out/<id>/<id>_published.json` records each post (target, file, the
+render's fingerprint, id, URL). A rerun skips anything already posted from the same
+render; a re-render is a new video. `--force` posts again anyway. Without `--out`,
+`vp publish` reads `out/`, like `vp render`.
+
+Credentials are stored in `~/.config/vp/` (mode 600; `$VP_CONFIG_DIR` overrides), never
+in the repo or `track.json`.
+
+### YouTube setup (once)
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project
+   and enable **YouTube Data API v3**.
+2. Set up the **OAuth consent screen** (External), add your Google account as a test
+   user, then **publish the app** ("In production"). An app left in "Testing" signs you
+   out after 7 days. It doesn't need verification for your own use: on the sign-in
+   page, choose *Advanced → Go to (app)*.
+3. Under **Credentials**, create an **OAuth client ID** of type **Desktop app** and
+   download its JSON.
+4. Run `vp auth youtube --client-secret ~/Downloads/client_secret_....json` and sign in
+   to the channel in the browser.
+
+Until Google audits an API project, YouTube locks its uploads to **private**, even with
+`--public`. Make each video public in YouTube Studio, or request the free audit (the
+"YouTube API Services - Audit and Quota Extension" form). Custom thumbnails need a
+phone-verified channel; without one the upload still succeeds with a warning. The
+default API quota allows only a few uploads a day.
+
+### Instagram setup (once)
+
+Instagram only accepts a local video file through the *Instagram API with Facebook
+Login*, so the account must be a **Business or Creator** account **linked to a Facebook
+Page**.
+
+1. At [developers.facebook.com](https://developers.facebook.com/apps/), create an app
+   with the Instagram use case for the API with Facebook Login. Your own account works
+   with standard access; the app can stay in development mode.
+2. In the [Graph API Explorer](https://developers.facebook.com/tools/explorer/), pick
+   the app and generate a **User** token with `pages_show_list`,
+   `pages_read_engagement`, `instagram_basic` and `instagram_content_publish` (add
+   `business_management` if the Page belongs to a Business portfolio).
+3. Run `vp auth instagram --app-id APP_ID`. It asks for the app secret and the token,
+   swaps the token for the Page's long-lived token, and finds the linked Instagram
+   account (`--page NAME` if several Pages have one). The app secret is not stored.
+
+Instagram limits API posting to 100 posts a day. Reels must be 3 s to 15 min and
+under 300 MB, which the hooks are.
+
 ## How the edit is made
 
 1. **Analyze** (`librosa`): tempo, beats, downbeats, per-beat energy, onset novelty,
@@ -457,7 +534,8 @@ v1 plus os.10.vs, the post-v1 studio, are shipped, including the `vgm` preset
 (#25). The data-HUD epic (#80) made the reactive data-HUD the default look: spectrum,
 readouts, schematic background, and video clips as timeline segments (#14). Full renders
 got ~23% faster with identical output (#97), and every render writes a posting kit:
-thumbnails plus paste-ready title, description, and hashtags (#53). CI installs
+thumbnails plus paste-ready title, description, and hashtags (#53). `vp publish`
+uploads them to YouTube, Shorts, and Instagram Reels (#119). CI installs
 `.[dev,ui]`, generates fixtures, and runs the full suite.
 
 Open work is tracked in

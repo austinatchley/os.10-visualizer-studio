@@ -39,6 +39,7 @@ vp inspect tracks/foo                 # cuts, hook window, style, output paths
 vp render  tracks/foo [--aspect all]  # render variants
 vp batch   tracks --jobs 2            # render every track folder
 vp ui --tracks tracks                 # local web studio (optional [ui] extra)
+vp publish tracks/foo --dry-run       # upload to YouTube/Shorts/IG (optional [publish] extra)
 ```
 
 Useful flags: `--preset datahud|vgm`, `--hook auto|full|START-END`,
@@ -67,6 +68,9 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 | `vp/music.py` | Pure note naming and key detection from chroma (relative-minor tie-break) |
 | `vp/render.py` | `prepare_assets` (PNGs) → pure `build_graph`/`build_commands` (footage + compositing stages) → `run_ffmpeg` (piped); variants, preview |
 | `vp/post.py` | Posting kit (#53): per-video JPEG thumbnails (frame at the loudest clean beat) + `<id>_post.txt`/`.json` from `post` templates |
+| `vp/publish.py` | `vp publish` (#119): kit → jobs per target, private-first rules, `<id>_published.json` ledger |
+| `vp/youtube.py` / `vp/instagram.py` | Platform clients over `httpx`: YouTube loopback OAuth + resumable upload; IG Reel container → rupload → publish |
+| `vp/creds.py` | Publishing credentials in `~/.config/vp/` (mode 600) |
 | `vp/status.py` | Render fingerprints + `.vp.json` sidecars for idempotency (CLI + UI) |
 | `vp/cli.py` | `analyze`, `inspect`, `render`, `batch`, `init`, `ui` |
 | `vp/ui/` | FastAPI server + static studio (track picker, editor, export jobs, Post panel) |
@@ -162,6 +166,10 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
   segment is `fps` → the still chain with `zoompan d=1` → `trim`; keep both kinds on
   one chain so punch/color stay identical. Image-only tracks must keep identical graphs
   and fingerprints (`timeline` enters the fingerprint only when set).
+- **Publishing.** Private first: never make a post public without `--public`. Every
+  post goes in `<id>_published.json` right after it succeeds, keyed by the render's
+  fingerprint, so reruns can't double-post. Tests use `httpx.MockTransport` and never touch
+  the network. Credentials only ever go in `creds.config_dir()`.
 - **Determinism.** No random effects without a fixed seed (grain uses one).
 
 ## Current work and next steps
@@ -174,7 +182,8 @@ the grade (#86), the waveform removal (#87), the data-HUD default (#88), the rea
 
 Since then: full renders ~23% faster with byte-identical output (#97: two piped ffmpeg
 stages, looped constant-zoom stills), multiple hook windows per track (#52), and the
-posting kit (#53: thumbnails + post text beside every render).
+posting kit (#53: thumbnails + post text beside every render), and `vp publish` to
+YouTube, Shorts, and Instagram Reels (#119).
 
 Next, in order: studio clip management (#105), render speed
 part 2 (#108: changes that alter pixels, so each needs review on real beats), clip

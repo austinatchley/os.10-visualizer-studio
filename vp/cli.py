@@ -332,6 +332,64 @@ def _cmd_ui(args: argparse.Namespace) -> int:
     return 0
 
 
+def _targets(value: str) -> list[str]:
+    from .publish import TARGETS
+
+    names = [v.strip() for v in value.split(",") if v.strip()]
+    bad = [n for n in names if n not in TARGETS]
+    if bad or not names:
+        raise argparse.ArgumentTypeError(f"targets are {', '.join(TARGETS)} (comma-separated)")
+    return list(dict.fromkeys(names))
+
+
+def _cmd_publish(args: argparse.Namespace) -> int:
+    from . import publish
+
+    track_id = Path(args.track).resolve().name
+    out_dir = Path(args.out) / track_id
+    print(f"publishing {track_id}" + (" (dry run)" if args.dry_run else ""))
+    made = publish.run(
+        out_dir,
+        track_id,
+        args.to,
+        public=args.public,
+        dry_run=args.dry_run,
+        force=args.force,
+    )
+    if not args.dry_run:
+        print(f"done: {len(made)} posted")
+    return 0
+
+
+def _cmd_auth(args: argparse.Namespace) -> int:
+    import getpass
+    import webbrowser
+
+    from . import creds, instagram, youtube
+    from .publish import _http
+
+    client = _http()
+    try:
+        if args.platform == "youtube":
+            if not args.client_secret:
+                raise ValueError("--client-secret is required (the Desktop app OAuth JSON)")
+            secret = youtube.read_client_secret(Path(args.client_secret))
+            data = youtube.authorize(secret, client, webbrowser.open)
+            path = creds.save("youtube", data)
+            print(f"signed in to YouTube; credentials saved to {path}")
+        else:
+            app_id = args.app_id or input("Meta app id: ").strip()
+            app_secret = getpass.getpass("Meta app secret: ").strip()
+            token = getpass.getpass("user access token (Graph API Explorer): ").strip()
+            data = instagram.authorize(client, app_id, app_secret, token, args.page)
+            path = creds.save("instagram", data)
+            who = f"@{data['username']}" if data.get("username") else data["ig_user_id"]
+            print(f"signed in to Instagram as {who} (Page: {data['page_name']}); saved to {path}")
+    finally:
+        client.close()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="vp", description="os.10.vs — beat visualizer studio")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -382,6 +440,33 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--textures", default="textures", help="texture library directory")
     p_ui.add_argument("--no-browser", action="store_true")
     p_ui.set_defaults(func=_cmd_ui)
+
+    p_publish = sub.add_parser(
+        "publish", help="upload a rendered track to YouTube / Shorts / Instagram"
+    )
+    p_publish.add_argument("track")
+    p_publish.add_argument(
+        "--to",
+        type=_targets,
+        default=["youtube", "shorts", "instagram"],
+        help="comma-separated: youtube (16:9), shorts (9:16 hook), instagram (9:16 Reel)",
+    )
+    p_publish.add_argument(
+        "--public",
+        action="store_true",
+        help="post publicly (default: YouTube private; Instagram skipped, it has no private posts)",
+    )
+    p_publish.add_argument("--dry-run", action="store_true", dest="dry_run")
+    p_publish.add_argument("--force", action="store_true", help="post again even if already posted")
+    p_publish.add_argument("--out", default="out", help="output root directory")
+    p_publish.set_defaults(func=_cmd_publish)
+
+    p_auth = sub.add_parser("auth", help="sign in to YouTube or Instagram for vp publish")
+    p_auth.add_argument("platform", choices=["youtube", "instagram"])
+    p_auth.add_argument("--client-secret", dest="client_secret", help="YouTube: OAuth client JSON")
+    p_auth.add_argument("--app-id", dest="app_id", help="Instagram: Meta app id")
+    p_auth.add_argument("--page", help="Instagram: Facebook Page name or id, if several")
+    p_auth.set_defaults(func=_cmd_auth)
 
     return parser
 
