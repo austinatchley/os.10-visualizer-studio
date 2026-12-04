@@ -69,7 +69,7 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 | `vp/post.py` | Posting kit (#53): per-video JPEG thumbnails (frame at the loudest clean beat) + `<id>_post.txt`/`.json` from `post` templates |
 | `vp/status.py` | Render fingerprints + `.vp.json` sidecars for idempotency (CLI + UI) |
 | `vp/cli.py` | `analyze`, `inspect`, `render`, `batch`, `init`, `ui` |
-| `vp/ui/` | FastAPI server + static studio (track picker, editor, export jobs, Post panel) |
+| `vp/ui/` | FastAPI server + static studio (track picker, media/timeline editor, style editor, export jobs, Post panel) |
 | `vp/ui/types/` | Dev-only `tsc` types: generated `openapi.json` + `api.d.ts`, hand-written `studio.d.ts` (aliases + client state) |
 | `scripts/gen_api_types.py` | Regenerates `vp/ui/types/openapi.json` and `api.d.ts` from the Pydantic models |
 | `vp/ui/models.py` | Pydantic request/response models; `Style` is generated from `STYLE_FIELDS` (the `/openapi.json` contract) |
@@ -162,6 +162,9 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
   segment is `fps` → the still chain with `zoompan d=1` → `trim`; keep both kinds on
   one chain so punch/color stay identical. Image-only tracks must keep identical graphs
   and fingerprints (`timeline` enters the fingerprint only when set).
+  The studio edits clips and `timeline` through `vp/ui/server.py` (#105); any route
+  that adds or removes media must call `_sync_media` so `track.json` never names a
+  missing file.
 - **Determinism.** No random effects without a fixed seed (grain uses one).
 
 ## Current work and next steps

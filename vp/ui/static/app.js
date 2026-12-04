@@ -272,10 +272,17 @@ function renderControls() {
   wrap.appendChild(advanced);
 }
 
+/**
+ * @param {number} n
+ * @param {string} word
+ */
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 function setStatusLine() {
   const meta = state.current;
   if (!meta) return;
-  const line = `${meta.audio} · ${meta.image_count} image${meta.image_count === 1 ? "" : "s"}`;
+  let line = `${meta.audio} · ${plural(meta.image_count, "image")}`;
+  if (meta.clip_count) line += ` · ${plural(meta.clip_count, "clip")}`;
   $("#track-meta").textContent = meta.artist ? `${line} · ${meta.artist}` : line;
 }
 
@@ -284,128 +291,230 @@ function imageUrl(name) {
   return `/api/tracks/${encodeURIComponent(currentTrack().id)}/images/${encodeURIComponent(name)}`;
 }
 
+/** @param {string} name */
+function clipUrl(name) {
+  return `/api/tracks/${encodeURIComponent(currentTrack().id)}/clips/${encodeURIComponent(name)}`;
+}
+
+/**
+ * Dragging reorders the image list while a track has no clips and no custom
+ * timeline (track.json keeps `images`, as before #105); otherwise it writes the
+ * media `timeline`.
+ * @param {TrackDetail} track
+ */
+const usesTimeline = (track) => track.clip_count > 0 || track.media.timeline_mode === "manual";
+
+/**
+ * The media panel (#105): the timeline in render order. Images and clips are
+ * cards; a clip that can't be decoded is flagged (renders skip it).
+ */
 function renderImages() {
   const wrap = $("#image-grid");
   wrap.innerHTML = "";
-  if (!state.current || !state.current.images) return;
-  /** @type {string | null} */
-  let dragName = null;
-  if (!state.current.images.length) {
+  $("#media-mode").innerHTML = "";
+  if (!state.current) return;
+  const track = state.current;
+  /** @type {number | null} */
+  let dragIndex = null; // by position: a hand-written timeline may repeat a file
+  if (!track.media.timeline.length) {
     const empty = document.createElement("span");
     empty.className = "dim image-empty";
-    empty.textContent = "No images yet — use + Add.";
+    empty.textContent = "No images yet — use + Images.";
     wrap.appendChild(empty);
     return;
   }
-  for (const name of state.current.images) {
+  track.media.timeline.forEach((item, index) => {
+    const { name } = item;
     const card = document.createElement("div");
-    card.className = "image-card";
+    card.className = "image-card" + (item.kind === "video" ? " clip" : "") + (item.error ? " broken" : "");
     card.draggable = true;
     card.dataset.name = name;
+    card.title = item.error ? `${name}: can't decode (${item.error}); renders skip it` : name;
 
-    const img = document.createElement("img");
-    img.src = imageUrl(name);
-    img.alt = name;
-    card.appendChild(img);
+    if (item.kind === "video") {
+      const video = document.createElement("video");
+      video.muted = true;
+      video.preload = "metadata";
+      video.playsInline = true;
+      if (!item.error) video.src = `${clipUrl(name)}#t=0.5`; // a frame in, not black
+      card.appendChild(video);
+      const badge = document.createElement("span");
+      badge.className = "media-badge";
+      badge.textContent = item.error ? "broken" : "clip";
+      card.appendChild(badge);
+    } else {
+      const img = document.createElement("img");
+      img.src = imageUrl(name);
+      img.alt = name;
+      card.appendChild(img);
+    }
 
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "btn small image-remove";
     remove.title = "Remove";
     remove.textContent = "×";
-    remove.addEventListener("click", () => removeImage(name));
+    remove.addEventListener("click", () => removeMedia(item));
     card.appendChild(remove);
 
     const label = document.createElement("span");
     label.className = "image-name";
-    label.textContent = name;
+    label.textContent = usesTimeline(track) ? `${index + 1}. ${name}` : name;
     card.appendChild(label);
 
     card.addEventListener("dragstart", (e) => {
-      dragName = name;
+      dragIndex = index;
       if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
     });
     card.addEventListener("dragover", (e) => e.preventDefault());
     card.addEventListener("drop", (e) => {
       e.preventDefault();
-      if (!dragName || dragName === name) return;
-      const names = currentTrack().images.slice();
-      const from = names.indexOf(dragName);
-      const to = names.indexOf(name);
-      names.splice(from, 1);
+      if (dragIndex === null || dragIndex === index) return;
+      const names = track.media.timeline.map((m) => m.name);
+      const from = dragIndex;
+      const to = index;
+      const [moved] = names.splice(from, 1);
       // Insert before the card that was dropped on, compensating for the
       // removal shifting everything after `from` one slot left.
-      names.splice(from < to ? to - 1 : to, 0, dragName);
-      reorderImages(names);
+      names.splice(from < to ? to - 1 : to, 0, moved);
+      if (usesTimeline(track)) setTimeline(names);
+      else reorderImages(names);
     });
     wrap.appendChild(card);
+  });
+
+  if (usesTimeline(track)) {
+    const mode = $("#media-mode");
+    if (track.media.timeline_mode === "manual") {
+      mode.innerHTML = `<span>Order: custom (drag to change).</span> `;
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.className = "btn small";
+      reset.textContent = "Use auto mix";
+      reset.addEventListener("click", () => setTimeline(null));
+      mode.appendChild(reset);
+    } else {
+      mode.textContent = "Order: auto mix, clips spread between the images. Drag to set your own.";
+    }
+  }
+}
+
+/**
+ * Adopt a media state from the server and redraw everything that shows it.
+ * @param {MediaState} media
+ */
+function applyMedia(media) {
+  const track = currentTrack();
+  track.media = media;
+  track.images = media.images;
+  track.image_count = media.images.length;
+  track.clip_count = media.clips.length;
+  renderImages();
+  setStatusLine();
+  renderTrackListCounts();
+  schedulePreview();
+}
+
+// Image routes answer with the image list only; fetch the whole media state
+// (the server also re-synced the timeline).
+async function refreshMedia() {
+  const track = currentTrack();
+  applyMedia(await api(`/api/tracks/${encodeURIComponent(track.id)}/media`));
+}
+
+function renderTrackListCounts() {
+  const track = state.current;
+  const entry = track && state.tracks.find((t) => t.id === track.id && !t.error);
+  if (!track || !entry) return;
+  const ok = /** @type {TrackSummary} */ (entry);
+  ok.image_count = track.image_count;
+  ok.clip_count = track.clip_count;
+  renderTrackList();
+}
+
+/**
+ * Run a media change with the busy indicator and error toast.
+ * @param {string} msg
+ * @param {() => Promise<void>} work
+ */
+async function mediaOp(msg, work) {
+  setBusy(true, msg);
+  try {
+    await work();
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    setBusy(false);
   }
 }
 
 /** @param {string[]} names */
-async function reorderImages(names) {
-  setBusy(true, "saving order…");
-  try {
-    const track = currentTrack();
-    /** @type {ImageOrder} */
-    const res = await api(`/api/tracks/${encodeURIComponent(track.id)}/images`, {
+function reorderImages(names) {
+  return mediaOp("saving order…", async () => {
+    await api(`/api/tracks/${encodeURIComponent(currentTrack().id)}/images`, {
       method: "PUT",
       body: JSON.stringify({ order: names }),
     });
-    track.images = res.images;
-    renderImages();
-    schedulePreview();
-  } catch (err) {
-    toast(err.message, "error");
-  } finally {
-    setBusy(false);
-  }
+    await refreshMedia();
+  });
 }
 
-/** @param {string} name */
-function removeImage(name) {
-  if (!confirm(`Remove ${name}? The file will be deleted.`)) return;
-  setBusy(true, "removing…");
-  (async () => {
-    try {
-      const track = currentTrack();
-      /** @type {ImagesRemoved} */
-      const res = await api(`/api/tracks/${encodeURIComponent(track.id)}/images`, {
-        method: "DELETE",
-        body: JSON.stringify({ names: [name] }),
-      });
-      track.images = res.images;
-      renderImages();
-      schedulePreview();
-    } catch (err) {
-      toast(err.message, "error");
-    } finally {
-      setBusy(false);
-    }
-  })();
+/** @param {string[] | null} names the order, or null for the auto mix */
+function setTimeline(names) {
+  return mediaOp("saving order…", async () => {
+    /** @type {MediaState} */
+    const media = await api(`/api/tracks/${encodeURIComponent(currentTrack().id)}/timeline`, {
+      method: "PUT",
+      body: JSON.stringify({ order: names }),
+    });
+    applyMedia(media);
+  });
+}
+
+/** @param {MediaItem} item */
+function removeMedia(item) {
+  if (!confirm(`Remove ${item.name}? The file will be deleted.`)) return;
+  const route = item.kind === "video" ? "clips" : "images";
+  mediaOp("removing…", async () => {
+    /** @type {MediaState | ImagesRemoved} */
+    const res = await api(`/api/tracks/${encodeURIComponent(currentTrack().id)}/${route}`, {
+      method: "DELETE",
+      body: JSON.stringify({ names: [item.name] }),
+    });
+    if ("timeline" in res) applyMedia(res);
+    else await refreshMedia();
+  });
 }
 
 /** @param {FileList | null} files */
-async function addImages(files) {
+function addImages(files) {
   if (!files || !files.length) return;
   const fd = new FormData();
   for (const f of files) fd.append("images", f);
-  setBusy(true, "adding images…");
-  try {
-    const track = currentTrack();
-    /** @type {ImagesAdded} */
-    const res = await api(`/api/tracks/${encodeURIComponent(track.id)}/images`, {
+  return mediaOp("adding images…", async () => {
+    await api(`/api/tracks/${encodeURIComponent(currentTrack().id)}/images`, {
       method: "POST",
       body: fd,
     });
-    track.images = res.images;
-    renderImages();
-    schedulePreview();
-  } catch (err) {
-    toast(err.message, "error");
-  } finally {
-    setBusy(false);
-  }
+    await refreshMedia();
+  });
+}
+
+/** @param {FileList | null} files */
+function addClips(files) {
+  if (!files || !files.length) return;
+  const fd = new FormData();
+  for (const f of files) fd.append("clips", f);
+  return mediaOp("uploading clips…", async () => {
+    /** @type {MediaState} */
+    const media = await api(`/api/tracks/${encodeURIComponent(currentTrack().id)}/clips`, {
+      method: "POST",
+      body: fd,
+    });
+    applyMedia(media);
+    const broken = media.timeline.filter((m) => m.error).map((m) => m.name);
+    if (broken.length) toast(`can't decode ${broken.join(", ")}: renders will skip it`, "error");
+  });
 }
 
 async function deleteTrack() {
@@ -481,7 +590,9 @@ function renderTrackList() {
     } else {
       const ok = /** @type {TrackSummary} */ (t);
       li.innerHTML =
-        `<span>${ok.title}</span><span class="sub">${ok.preset} · ${ok.image_count} img</span>`;
+        `<span>${ok.title}</span><span class="sub">${ok.preset} · ${ok.image_count} img` +
+        (ok.clip_count ? ` · ${plural(ok.clip_count, "clip")}` : "") +
+        `</span>`;
       li.classList.toggle("active", state.current?.id === t.id);
       li.addEventListener("click", () => selectTrack(t.id));
     }
@@ -1041,6 +1152,13 @@ async function init() {
   addImagesInput.addEventListener("change", () => {
     addImages(addImagesInput.files);
     addImagesInput.value = "";
+  });
+  /** @type {HTMLInputElement} */
+  const addClipsInput = $("#add-clips-input");
+  $("#add-clips").addEventListener("click", () => addClipsInput.click());
+  addClipsInput.addEventListener("change", () => {
+    addClips(addClipsInput.files);
+    addClipsInput.value = "";
   });
   $("#delete-track").addEventListener("click", deleteTrack);
   state.dropFiles = [];

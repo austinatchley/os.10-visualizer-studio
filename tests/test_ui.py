@@ -776,6 +776,7 @@ def test_response_models_do_not_add_keys(client, tmp_path):
         "path",
         "audio",
         "image_count",
+        "clip_count",
         "preset",
     }
     fields = client.get("/api/boot").json()["fields"]
@@ -851,3 +852,111 @@ def test_post_kit_lists_exported_videos(client):
     [video] = kit["videos"]
     assert video["aspect"] == "1x1" and video["url"] == f"/api/files/demo_track/{video['file']}"
     assert client.get(video["thumbnail_url"]).headers["content-type"] == "image/jpeg"
+
+
+# --- Media: clips and the timeline (#105) ---------------------------------------
+
+
+def _clip_bytes(tmp_path: Path, name: str = "c.mp4", seconds: float = 1.0) -> bytes:
+    import subprocess
+
+    path = tmp_path / name
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=24"]
+        + ["-t", str(seconds), "-pix_fmt", "yuv420p", str(path)],
+        check=True,
+    )
+    return path.read_bytes()
+
+
+def _manifest(client) -> dict:
+    return json.loads((Path(client.app.state.root) / "demo_track" / "track.json").read_text())
+
+
+@pytest.fixture()
+def clip_bytes(tmp_path):
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("ffmpeg not installed")
+    return _clip_bytes(tmp_path)
+
+
+def test_clips_upload_show_in_summary_detail_and_timeline(client, clip_bytes):
+    files = [("clips", ("My Clip.mp4", clip_bytes, "video/mp4"))]
+    res = client.post("/api/tracks/demo_track/clips", files=files)
+    assert res.status_code == 200, res.text
+    media = res.json()
+    assert media["clips"] == ["My-Clip.mp4"]
+    assert media["timeline_mode"] == "auto"
+    # The auto mix spreads the clip between the two stills.
+    assert [(m["name"], m["kind"]) for m in media["timeline"]] == [
+        ("01.jpg", "image"),
+        ("My-Clip.mp4", "video"),
+        ("02.jpg", "image"),
+    ]
+    assert media["timeline"][1]["error"] is None
+    assert (Path(client.app.state.root) / "demo_track" / "clips" / "My-Clip.mp4").is_file()
+
+    summary = next(t for t in client.get("/api/tracks").json() if t["id"] == "demo_track")
+    assert summary["clip_count"] == 1 and summary["image_count"] == 2
+    detail = client.get("/api/tracks/demo_track").json()
+    assert detail["clip_count"] == 1 and detail["media"] == media
+    served = client.get("/api/tracks/demo_track/clips/My-Clip.mp4")
+    assert served.status_code == 200 and served.content == clip_bytes
+
+
+def test_clip_upload_rejects_non_video(client):
+    files = [("clips", ("notes.txt", b"hi", "text/plain"))]
+    res = client.post("/api/tracks/demo_track/clips", files=files)
+    assert res.status_code == 400 and "clips must be one of" in res.json()["detail"]
+
+
+def test_undecodable_clip_is_flagged(client):
+    files = [("clips", ("broken.mp4", b"not a video", "video/mp4"))]
+    media = client.post("/api/tracks/demo_track/clips", files=files).json()
+    [clip] = [m for m in media["timeline"] if m["kind"] == "video"]
+    assert clip["name"] == "broken.mp4" and clip["error"]
+
+
+def test_timeline_reorder_persists_and_resets(client, clip_bytes):
+    client.post(
+        "/api/tracks/demo_track/clips", files=[("clips", ("c.mp4", clip_bytes, "video/mp4"))]
+    )
+    order = ["c.mp4", "02.jpg", "01.jpg"]
+    media = client.put("/api/tracks/demo_track/timeline", json={"order": order}).json()
+    assert [m["name"] for m in media["timeline"]] == order
+    assert media["timeline_mode"] == "manual"
+    assert _manifest(client)["timeline"] == ["clips/c.mp4", "images/02.jpg", "images/01.jpg"]
+
+    bad = client.put("/api/tracks/demo_track/timeline", json={"order": ["c.mp4", "01.jpg"]})
+    assert bad.status_code == 400  # 02.jpg missing
+    bad = client.put("/api/tracks/demo_track/timeline", json={"order": [*order, "x.jpg"]})
+    assert bad.status_code == 400  # unknown file
+    repeat = ["01.jpg", "c.mp4", "02.jpg", "c.mp4"]  # repeats are allowed, as in track.json
+    media = client.put("/api/tracks/demo_track/timeline", json={"order": repeat}).json()
+    assert [m["name"] for m in media["timeline"]] == repeat
+
+    media = client.put("/api/tracks/demo_track/timeline", json={"order": None}).json()
+    assert media["timeline_mode"] == "auto" and "timeline" not in _manifest(client)
+
+
+def test_timeline_stays_valid_when_media_change(client, clip_bytes, tmp_path):
+    """Removing or adding files keeps a manual timeline loadable (#105)."""
+    client.post(
+        "/api/tracks/demo_track/clips", files=[("clips", ("c.mp4", clip_bytes, "video/mp4"))]
+    )
+    client.put("/api/tracks/demo_track/timeline", json={"order": ["c.mp4", "02.jpg", "01.jpg"]})
+
+    res = client.request("DELETE", "/api/tracks/demo_track/images", json={"names": ["02.jpg"]})
+    assert res.status_code == 200
+    assert _manifest(client)["timeline"] == ["clips/c.mp4", "images/01.jpg"]
+
+    files = [("clips", ("d.mp4", clip_bytes, "video/mp4"))]
+    media = client.post("/api/tracks/demo_track/clips", files=files).json()
+    assert [m["name"] for m in media["timeline"]] == ["c.mp4", "01.jpg", "d.mp4"]
+
+    media = client.request(
+        "DELETE", "/api/tracks/demo_track/clips", json={"names": ["c.mp4", "d.mp4"]}
+    ).json()
+    assert media["clips"] == [] and [m["name"] for m in media["timeline"]] == ["01.jpg"]
+    assert not (Path(client.app.state.root) / "demo_track" / "clips" / "c.mp4").exists()
+    assert client.get("/api/tracks/demo_track").status_code == 200
