@@ -12,7 +12,8 @@ resuming work in a fresh session.
 - **9:16** and **1:1** 30–60 s hooks (Reels / Shorts / feed)
 
 Cuts are energy-reactive and beat-aligned; renders are deterministic and idempotent.
-A post-v1 FastAPI web studio (`vp ui`) wraps the same engine.
+A post-v1 FastAPI web studio (`vp ui`, or `vp desktop` in a native window) wraps the
+same engine.
 
 ## Setup
 
@@ -30,64 +31,8 @@ pytest -q
 Requirements: Python 3.12, `ffmpeg`/`ffprobe` on `PATH`, a system font (macOS Arial Bold
 or Linux DejaVu) or `style.title_font`.
 
-## Commands
-
-```bash
-vp init    tracks/foo                 # scaffold track.json + images/
-vp analyze tracks/foo [--bpm N]       # write/refresh .vp/beatmap.json
-vp inspect tracks/foo                 # cuts, hook window, style, output paths
-vp render  tracks/foo [--aspect all]  # render variants
-vp batch   tracks --jobs 2            # render every track folder
-vp ui --tracks tracks                 # local web studio (optional [ui] extra)
-vp desktop                            # studio in a native window (optional [desktop] extra)
-vp publish tracks/foo --dry-run       # upload to YouTube/Shorts/IG (optional [publish] extra)
-```
-
-Useful flags: `--preset datahud|vgm`, `--hook auto|full|START-END`,
-`--bpm`, `--tempo-multiplier 0.5|1|2`, `--force`, `--reanalyze`, `--out DIR`, plus one
-flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
-`vp render --help`).
-
-## Architecture map
-
-| Path | Responsibility |
-|---|---|
-| `vp/manifest.py` | `track.json` read/atomic write, track-folder discovery, image dir/scan, `clips/` scan (shared by CLI + UI) |
-| `vp/track.py` | Track loading, title precedence, resolved options, media timeline (auto mix / manifest `timeline`) |
-| `vp/config.py` | Defaults, `STYLE_FIELDS`, presets, hook/override resolution |
-| `vp/analyze.py` | librosa analysis, cache, BPM/multiplier overrides |
-| `vp/plan.py` | Pure planner: energy-reactive cuts, hook window, crossfade timing |
-| `vp/hud.py` | Pillow HUD (gradient, title, artist, handle) + VGM watermark overlay per aspect |
-| `vp/fonts.py` | Bundled OFL font registry, font resolution, variable-axis loading |
-| `vp/textures.py` | Texture library discovery + library/custom path resolution |
-| `vp/clips.py` | Clip decode probe (cached) and `playable`: drops undecodable clips from a track's timeline |
-| `vp/audio.py` | ffmpeg mono decode shared by the reactive layers |
-| `vp/spectrum.py` | Pure numpy per-frame log-frequency spectrum (filterbank, normalization, ballistics, trails) |
-| `vp/reactive.py` | Per-frame reactive layers: parallel Pillow drawing → one FFV1+alpha clip per layer, overlaid by `build_graph` |
-| `vp/readouts.py` | Readout strip (clock, beat cells, BPM/key, band meters): per-frame state + painter |
-| `vp/schematic.py` | Schematic background: seeded board generation, static linework PNG, per-frame node glows |
-| `vp/music.py` | Pure note naming and key detection from chroma (relative-minor tie-break) |
-| `vp/render.py` | `prepare_assets` (PNGs) → pure `build_graph`/`build_commands` (footage + compositing stages) → `run_ffmpeg` (piped); variants, preview |
-| `vp/post.py` | Posting kit (#53): per-video JPEG thumbnails (frame at the loudest clean beat) + `<id>_post.txt`/`.json` from `post` templates |
-| `vp/publish.py` | `vp publish` (#119): kit → jobs per target, private-first rules, `<id>_published.json` ledger |
-| `vp/youtube.py` / `vp/instagram.py` | Platform clients over `httpx`: YouTube loopback OAuth + resumable upload; IG Reel container → rupload → publish |
-| `vp/creds.py` | Publishing credentials in `~/.config/vp/` (mode 600) |
-| `vp/status.py` | Render fingerprints + `.vp.json` sidecars for idempotency (CLI + UI) |
-| `vp/cli.py` | `analyze`, `inspect`, `render`, `batch`, `init`, `ui` |
-| `vp/desktop.py` | `vp desktop` (#121): settings, ffmpeg lookup, server thread + swappable app, pywebview window, `DesktopApi` (folder pickers, reveal), `--smoke` |
-| `packaging/` | PyInstaller entry + spec for the desktop app (`os.10.vs.app`); build, ffmpeg, and signing notes in its README |
-| `vp/ui/` | FastAPI server + static studio (track picker, media/timeline editor, style editor, export jobs, Post panel) |
-| `vp/ui/types/` | Dev-only `tsc` types: generated `openapi.json` + `api.d.ts`, hand-written `studio.d.ts` (aliases + client state) |
-| `scripts/gen_api_types.py` | Regenerates `vp/ui/types/openapi.json` and `api.d.ts` from the Pydantic models |
-| `vp/ui/models.py` | Pydantic request/response models; `Style` is generated from `STYLE_FIELDS` (the `/openapi.json` contract) |
-| `presets/*.json` | Style overrides on the built-in `datahud` default (`vgm`) |
-| `textures/*.png` | Starter texture library (dropdown choices in the studio) |
-| `tests/` | Unit, CLI, ffprobe, reactive-layer, and UI tests |
-| `scripts/make_fixtures.py` | Deterministic synthetic tracks for tests |
-| `scripts/make_regression_tracks.py` | Arranged genre-shaped beats with known BPMs + sections; `tests/test_regression_audio.py` synthesizes them on the fly |
-| `scripts/make_textures.py` | Deterministic starter texture generator |
-| `scripts/screenshot_ui.mjs` | Playwright: runs `vp ui`, waits for a track's preview, saves PR screenshots (`--desktop` stubs the desktop bridge) |
-| `scripts/publish_screenshots.sh` | Pushes screenshots to the orphan `pr-screenshots` branch, prints PR Markdown |
+Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: each
+`vp/` module opens with a docstring saying what it owns.
 
 ## Invariants and quirks
 
@@ -194,12 +139,13 @@ the grade (#86), the waveform removal (#87), the data-HUD default (#88), the rea
 
 Since then: full renders ~23% faster with byte-identical output (#97: two piped ffmpeg
 stages, looped constant-zoom stills), multiple hook windows per track (#52), and the
-posting kit (#53: thumbnails + post text beside every render), and `vp publish` to
-YouTube, Shorts, and Instagram Reels (#119).
+posting kit (#53: thumbnails + post text beside every render), `vp publish` to
+YouTube, Shorts, and Instagram Reels (#119), studio clip management (#105), and the
+desktop app (#121: `vp desktop`, PyInstaller packaging in `packaging/`).
 
-Next, in order: studio clip management (#105), render speed
-part 2 (#108: changes that alter pixels, so each needs review on real beats), clip
-in-points and speed ramps (#109), and section detection (#11).
+Next, in order: render speed part 2 (#108: changes that alter pixels, so each needs
+review on real beats), clip in-points and speed ramps (#109), and section detection
+(#11).
 
 Features stop for the user's review before merging. Test on the user's real beats as
 well as the synthetic regression tracks: copy them into the track folder layout under
