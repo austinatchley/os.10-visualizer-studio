@@ -28,8 +28,9 @@ python scripts/gen_api_types.py         # after changing vp/ui/models.py: openap
 pytest -q
 ```
 
-Requirements: Python 3.12, `ffmpeg`/`ffprobe` on `PATH`, a system font (macOS Arial Bold
-or Linux DejaVu) or `style.title_font`.
+Requirements: Python 3.12, `ffmpeg`/`ffprobe` on `PATH`. macOS, Linux, and Windows are
+all supported; CI runs the suite on Ubuntu and Windows and smoke-tests the desktop app on
+macOS and Windows.
 
 Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: each
 `vp/` module opens with a docstring saying what it owns.
@@ -127,6 +128,10 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   `DesktopApi` in `vp/desktop.py`. Anything that adds a module loaded by name, or a data
   file, must also go in `packaging/os10vs.spec`. The `Desktop app` workflow builds and
   smoke-tests the macOS bundle.
+- **Cross-platform (#127).** Paths written to `track.json`, sidecars, or URLs use
+  `.as_posix()`, never `str(path)` (Windows would write backslashes). Don't read
+  POSIX-only APIs unguarded (`signal.SIGPIPE`, file modes, `fork`); tests that need
+  them skip on Windows.
 - **Determinism.** No random effects without a fixed seed (grain uses one).
 
 ## Current work and next steps

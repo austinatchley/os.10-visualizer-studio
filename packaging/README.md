@@ -6,18 +6,25 @@ webview; see `vp/desktop.py`). This folder turns it into a double-clickable app.
 | File | What |
 |---|---|
 | `os10vs.py` | Frozen entry point: `multiprocessing.freeze_support()`, then `vp.desktop.main()` |
-| `os10vs.spec` | PyInstaller spec: a folder app, plus `os.10.vs.app` on macOS |
+| `os10vs.spec` | PyInstaller spec: a folder app (`os.10.vs.exe` on Windows), plus `os.10.vs.app` on macOS |
 
-## Build (macOS first)
+## Build
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[desktop]" "pyinstaller>=6.10"
 pyinstaller --noconfirm packaging/os10vs.spec
-open dist/os.10.vs.app
+open dist/os.10.vs.app            # macOS
+dist\os.10.vs\os.10.vs.exe         # Windows: a folder app; ship the whole folder
 ```
 
-Smoke-test a build without clicking anything (CI does this on `macos-latest`, see
+Windows uses WebView2, which ships with Windows 10 and 11. The build is a windowed
+exe: launched from a shell it returns at once, so scripts wait for it with
+`Start-Process -Wait`. With `--smoke` it also writes `smoke.log` to the app-data
+folder, because a windowed exe has no stdout.
+
+Smoke-test a build without clicking anything (CI does this on `macos-latest` and
+`windows-latest`, and uploads both builds as artifacts; see
 `.github/workflows/desktop.yml`):
 
 ```bash

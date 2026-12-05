@@ -13,12 +13,15 @@ Built for macOS + Homebrew ffmpeg, but the pipeline itself is plain Python + FFm
 
 ## Requirements
 
+- macOS, Linux, or Windows (CI tests all three)
 - Python 3.12+
-- `ffmpeg` and `ffprobe` on `PATH`
-- A system font (Arial Bold is used by default) or `style.title_font`
+- `ffmpeg` and `ffprobe` on `PATH`, any recent build with libx264:
+  `brew install ffmpeg` (macOS), `sudo apt install ffmpeg` (Debian/Ubuntu), or
+  `winget install Gyan.FFmpeg` (Windows)
 
-> The Homebrew ffmpeg build does not include `drawtext`; the HUD is rendered with
-> Pillow, so no font/filter package is required.
+The fonts are bundled. Only the `clean` face uses a system sans (Arial, DejaVu, or
+Liberation); `style.title_font` overrides it. Text is drawn with Pillow, not ffmpeg's
+`drawtext`, so any ffmpeg build works.
 
 ## Install
 
@@ -27,6 +30,8 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 ```
+
+On Windows (PowerShell): `py -3.12 -m venv .venv`, then `.venv\Scripts\Activate.ps1`.
 
 For development (tests, including the web UI):
 
@@ -409,7 +414,8 @@ saving them.
 
 The app finds ffmpeg on `PATH` or in the Homebrew folders (a Finder launch doesn't see
 your shell's `PATH`). If it can't, the window says how to install it. To build a
-double-clickable `os.10.vs.app`, see [`packaging/README.md`](packaging/README.md).
+double-clickable `os.10.vs.app` (macOS) or `os.10.vs.exe` folder app (Windows), see
+[`packaging/README.md`](packaging/README.md).
 
 ## Outputs
 
