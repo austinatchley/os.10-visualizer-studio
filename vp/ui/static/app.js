@@ -4,6 +4,7 @@
 /** @type {StudioState} */
 const state = {
   boot: /** @type {BootData} */ (/** @type {unknown} */ (null)), // set by init()
+  desktop: null,
   tracks: [],
   current: null,
   model: {},
@@ -899,6 +900,7 @@ async function pollJobs() {
       el.innerHTML =
         `<div class="job-head"><span class="job-label"></span>` +
         `<div class="job-actions"><span class="job-status"></span>` +
+        `<button type="button" class="btn small job-reveal" hidden>Show file</button>` +
         `<button type="button" class="btn small job-cancel">Cancel</button></div></div>` +
         `<div class="bar"><div class="fill"></div></div>` +
         `<div class="error-text hidden"></div>` +
@@ -908,18 +910,23 @@ async function pollJobs() {
       const video = pick(el, "video");
       /** @type {HTMLButtonElement} */
       const cancel = pick(el, ".job-cancel");
+      /** @type {HTMLButtonElement} */
+      const reveal = pick(el, ".job-reveal");
       row = {
         label: pick(el, ".job-label"),
         status: pick(el, ".job-status"),
         fill: pick(el, ".fill"),
         err: pick(el, ".error-text"),
         cancel,
+        reveal,
         cancelling: false,
         video,
         url: null,
         lastStatus: null,
       };
       cancel.addEventListener("click", () => cancelJob(j.id, row));
+      const current = row;
+      reveal.addEventListener("click", () => current.url && revealPath(current.url));
       state.jobRows[j.id] = row;
     }
     row.label.textContent = `${j.track} · ${j.aspect}${j.preview ? " (preview)" : ""}`;
@@ -929,6 +936,7 @@ async function pollJobs() {
     row.fill.className = "fill " + (["skipped", "failed", "cancelled"].includes(j.status) ? j.status : "");
     const active = j.status === "pending" || j.status === "running";
     row.cancel.hidden = !active;
+    row.reveal.hidden = !state.desktop || j.preview || !j.url;
     if (!active) {
       row.cancelling = false;
       row.cancel.disabled = false;
@@ -1116,6 +1124,56 @@ function initDropzone() {
   });
 }
 
+// --- Desktop app (#121) ----------------------------------------------------------
+// Inside `vp desktop`, pywebview injects window.pywebview.api (vp/desktop.py
+// DesktopApi) and fires `pywebviewready`. A browser never does, so these
+// controls stay hidden and the studio behaves exactly as under `vp ui`.
+
+/** @param {string} path */
+const baseName = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
+
+/** @param {DesktopResult} folders */
+function renderFolders(folders) {
+  for (const kind of /** @type {const} */ (["tracks", "out"])) {
+    const btn = $(`#folder-${kind}`);
+    const path = folders[kind] || "";
+    pick(btn, ".folder-name").textContent = baseName(path);
+    btn.title = `${path}\nClick to choose another folder`;
+  }
+}
+
+/** @param {"tracks" | "out"} kind */
+async function chooseFolder(kind) {
+  if (!state.desktop) return;
+  await flushPostSave();
+  const res = await state.desktop.choose_folder(kind);
+  if (res.error) toast(res.error, "error");
+  if (res.changed) location.reload(); // the server now serves the new folder
+}
+
+/** @param {string} target an /api/files URL or a path under the output folder */
+async function revealPath(target) {
+  if (!state.desktop) return;
+  const res = await state.desktop.reveal(target);
+  if (!res.ok) toast(res.error || "couldn't show the file", "error");
+}
+
+async function initDesktop() {
+  const bridge = window.pywebview?.api;
+  if (!bridge || state.desktop) return;
+  state.desktop = bridge;
+  document.querySelectorAll(".desktop-only").forEach((el) => el.classList.remove("hidden"));
+  document.querySelectorAll(".browser-only").forEach((el) => el.classList.add("hidden"));
+  $("#desktop-folders").classList.remove("hidden");
+  $("#folder-tracks").addEventListener("click", () => chooseFolder("tracks"));
+  $("#folder-out").addEventListener("click", () => chooseFolder("out"));
+  $("#empty-choose").addEventListener("click", () => chooseFolder("tracks"));
+  $("#empty-new").addEventListener("click", openModal);
+  $("#reveal-track").addEventListener("click", () => state.current && revealPath(state.current.id));
+  renderFolders(await bridge.folders());
+  pollJobs(); // show "Show file" on finished exports
+}
+
 function buildPreviewGrid() {
   const grid = $("#preview-grid");
   grid.innerHTML = "";
@@ -1169,4 +1227,9 @@ async function init() {
   if (first) await selectTrack(first.id);
 }
 
-init().catch((err) => toast(err.message, "error"));
+window.addEventListener("pywebviewready", () => {
+  initDesktop().catch((err) => toast(err.message, "error"));
+});
+init()
+  .then(initDesktop)
+  .catch((err) => toast(err.message, "error"));

@@ -37,6 +37,12 @@ body {
 .brand-sub { font-size: 0.7rem; font-weight: 500; letter-spacing: 0.04em; text-transform: lowercase; margin-left: 0.2rem; color: var(--dim); }
 .dim { color: var(--dim); }
 .topbar-right { display: flex; align-items: center; gap: 1rem; }
+/* Desktop app only (#121): folder pickers; app.js unhides them when pywebview is up. */
+.desktop-folders { display: flex; gap: 0.4rem; }
+.desktop-folders .folder-name {
+  display: inline-block; max-width: 14em; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; vertical-align: bottom; color: var(--text);
+}
 .status { font-size: 0.8rem; color: var(--dim); }
 
 .layout {
@@ -372,6 +378,7 @@ h3 { margin: 1.2rem 0 0.6rem; font-size: 0.85rem; text-transform: uppercase; let
 .post-head { display: flex; align-items: baseline; gap: 0.8rem; }
 .post-head h3 { margin: 1.2rem 0 0.6rem; }
 .post-head .dim { font-size: 0.8rem; }
+.post-head #reveal-track { margin-left: auto; }
 .post-bar {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem;
   padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 2rem;

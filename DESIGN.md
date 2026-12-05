@@ -392,6 +392,9 @@ and exports byte-identical to a headless run. Key constraints:
   exported videos with thumbnail URLs. `PUT` saves the templates (empty fields drop out,
   so `track.json` keeps only what differs) and rewrites `post.txt`/`post.json` to match.
 - Optional dependency: `pip install -e ".[ui]"`. Base install is unchanged.
+- **Desktop app (#121, D18).** `vp desktop` serves the same app on a free 127.0.0.1
+  port inside a native window. `DesktopApi` (`folders`, `choose_folder`, `reveal`) is
+  the only extra surface. Reveal only accepts paths inside the output folder.
 
 ## 6. Outputs
 
@@ -435,8 +438,10 @@ visualizer-pipeline/
     cli.py  track.py  analyze.py  plan.py  hud.py  audio.py
     render.py  config.py  status.py  fonts.py  textures.py
     assets/fonts/             # bundled OFL faces + licenses
+    desktop.py                # `vp desktop`: native window over the studio
     ui/                       # local web studio
       server.py  static/
+  packaging/                  # PyInstaller spec + entry for the desktop app
   presets/
     vgm.json                  # overrides on the built-in datahud default
   textures/                   # starter texture library + picker choices
@@ -538,6 +543,15 @@ visualizer-pipeline/
   shaders/generators, single encode pass). Adds a `text` `STYLE_FIELDS` type for
   `watermark_text`; overlays are gated by toggles + dropdowns in the UI (no path-based
   inputs). Optional soft-blend watermark variant deferred.
+- **D18 — Desktop app (#121).** `vp desktop` wraps the studio in a pywebview window
+  over the system webview, with the FastAPI server on a uvicorn thread in the same
+  process. We chose this over Electron (bundled Chromium, about 150 MB, plus a Python
+  sidecar to supervise) and Tauri (Rust plus a sidecar). The frontend stays one
+  codebase: the desktop-only controls appear only when `window.pywebview.api` exists.
+  Folder changes swap the ASGI app behind one server (`SwappableApp`), so `create_app`
+  is unchanged. ffmpeg is found, not bundled (GPL x264 builds; `packaging/README.md`).
+  Quitting cancels jobs and holds both render lanes before the server stops. PyInstaller
+  packaging; `freeze_support()` keeps the forkserver/spawn pool working when frozen.
 - **D17 — Fingerprint idempotency (#40).** Skips are decided by a sha256 fingerprint stored
   in `<output>.vp.json`, not by mtimes. It covers the resolved style (after preset and
   `auto`), HUD text, aspect, window, preview flag, cut overrides, the beatmap, input file

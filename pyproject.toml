@@ -21,6 +21,12 @@ ui = [
     "uvicorn>=0.29",
     "python-multipart>=0.0.9",
 ]
+# `vp desktop` (#121): the studio in a native window. Packaging is separate
+# (packaging/README.md); Linux also needs WebKitGTK or `pywebview[qt]`.
+desktop = [
+    "visualizer-pipeline[ui]",
+    "pywebview>=5.3",
+]
 publish = ["httpx>=0.27"]
 
 [project.scripts]

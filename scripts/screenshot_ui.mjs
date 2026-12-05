@@ -8,10 +8,15 @@
 //   02-preview.png   the preview grid (all three aspects)
 //   03-controls.png  the style controls
 //   04-post.png      the Post panel (posting kit text and thumbnails)
+//   05-desktop.png   with --desktop: the top bar's folder pickers
 //
 // Usage:
 //   node scripts/screenshot_ui.mjs [--tracks fixtures] [--track d_short]
 //                                  [--out out/screenshots/<branch>] [--at 2.0]
+//                                  [--desktop]
+//
+// --desktop stubs `window.pywebview` the way `vp desktop` (#121) injects it, so
+// the shots show the desktop-only controls (folder pickers, Show files).
 //
 // Needs `vp` on PATH (activate the venv), ffmpeg, and Playwright's Chromium
 // (`npm ci && npx playwright install chromium`).
@@ -27,6 +32,10 @@ function parseArgs(argv) {
   const args = { tracks: "fixtures", track: "d_short", out: null, at: 2.0, timeout: 300 };
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i].replace(/^--/, "");
+    if (key === "desktop") {
+      args.desktop = true;
+      continue;
+    }
     if (!(key in args) || i + 1 >= argv.length) {
       console.error(`unknown or incomplete option: ${argv[i]}`);
       process.exit(2);
@@ -143,6 +152,18 @@ async function main() {
     });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    if (args.desktop) {
+      await page.addInitScript((tracks) => {
+        window.pywebview = {
+          api: {
+            folders: async () => ({ ok: true, tracks, out: "~/os.10.vs/out" }),
+            choose_folder: async () => ({ ok: false, cancelled: true }),
+            reveal: async () => ({ ok: true }),
+          },
+        };
+        addEventListener("DOMContentLoaded", () => dispatchEvent(new Event("pywebviewready")));
+      }, resolve(args.tracks));
+    }
     await page.goto(url);
     // The studio may auto-select a track and start its preview on load; let
     // that settle so it cannot be mistaken for ours.
@@ -202,6 +223,9 @@ async function main() {
       ["03-controls.png", () => shootContents(page, "#style-controls", join(out, "03-controls.png"))],
       ["04-post.png", () => page.locator(".post-bar").screenshot({ path: join(out, "04-post.png") })],
     ];
+    if (args.desktop) {
+      shots.push(["05-desktop.png", () => page.locator(".topbar").screenshot({ path: join(out, "05-desktop.png") })]);
+    }
     for (const [name, take] of shots) {
       await take();
       console.log(join(args.out, name));

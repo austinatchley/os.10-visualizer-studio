@@ -292,6 +292,7 @@ vp inspect <track>                     # print style, hook windows + scores, cut
 vp render  <track> [options]           # render one track
 vp batch   <root>  [options]           # render every track folder under root
 vp ui      [options]                   # launch the local web studio (dark theme)
+vp desktop [--tracks DIR] [--out DIR]  # the studio in its own window ([desktop] extra)
 vp auth    youtube|instagram           # sign in once for publishing
 vp publish <track> [options]           # upload renders to YouTube / Shorts / Instagram
 ```
@@ -386,6 +387,29 @@ The **Post** panel below Export edits the posting kit's `post` templates (title,
 description, hashtags; they autosave to `track.json`), shows the filled-in title and
 caption with **Copy** buttons, and shows each exported video's thumbnail (click one to
 open the video). Every export refreshes the kit.
+
+### Desktop app
+
+`vp desktop` opens the same studio in its own window instead of a browser tab (#121).
+It runs the same server and frontend in one process, and the window is the system
+webview (WKWebView on macOS, WebView2 on Windows, WebKitGTK or Qt on Linux).
+
+```bash
+pip install -e ".[desktop]"
+vp desktop                 # first launch asks for your tracks folder
+```
+
+The app remembers the tracks and output folders between launches. The top bar shows
+both; click one to choose another folder with the system picker. Finished exports get
+a **Show file** button and the Post panel a **Show files** button that reveal them in
+Finder/Explorer. These controls appear only in the app; `vp ui` in a browser is
+unchanged. Closing the window cancels running exports and waits until their ffmpeg and
+worker processes exit. `--tracks`/`--out` override the folders for one launch without
+saving them.
+
+The app finds ffmpeg on `PATH` or in the Homebrew folders (a Finder launch doesn't see
+your shell's `PATH`). If it can't, the window says how to install it. To build a
+double-clickable `os.10.vs.app`, see [`packaging/README.md`](packaging/README.md).
 
 ## Outputs
 
@@ -525,6 +549,8 @@ branch/commit/PR flow and checklist. Issue and PR templates live in `.github/`.
 - **No font found** — set `style.title_font` or pass `--title-font /path/to/font.ttf`.
 - **Hook not applied** — the track may be shorter than the target, or `hook.mode` is
   `full`. Check `vp inspect`.
+- **Desktop app says it needs ffmpeg** — `brew install ffmpeg`, or set `VP_FFMPEG_DIR`
+  to a folder that holds `ffmpeg` and `ffprobe`; then reopen the app.
 - **Renders too slow** — with the default look a full 16:9 render takes about 2.4× the
   track length on 4 cores (a 90 s track: ~220 s, of which ~47 s draws the reactive
   layers and the rest is the two-process ffmpeg pass; #97). The render is CPU-bound, so

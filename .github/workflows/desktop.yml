@@ -1,0 +1,73 @@
+name: Desktop app
+
+# Builds the macOS app bundle (#121) on the latest macOS runner and smoke-tests it: launch, /api/boot,
+# a preview and a square export (which runs the frozen worker pool), quit, and
+# no ffmpeg left behind. Runs on PRs that touch the app or its packaging, on
+# main, and on demand; the unit tests for vp/desktop.py run in CI's test job.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - "packaging/**"
+      - "vp/desktop.py"
+      - "vp/ui/**"
+      - "vp/reactive.py"
+      - "pyproject.toml"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-app:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install ffmpeg
+        run: brew install ffmpeg
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[desktop]" "pyinstaller>=6.10"
+
+      - name: Generate fixtures
+        run: python scripts/make_fixtures.py
+
+      - name: Build the app
+        run: pyinstaller --noconfirm packaging/os10vs.spec
+
+      - name: Smoke test
+        env:
+          VP_DESKTOP_HOME: ${{ runner.temp }}/app-home
+        run: |
+          app="dist/os.10.vs.app/Contents/MacOS/os.10.vs"
+          "$app" --smoke --smoke-track d_short --tracks fixtures --out "$RUNNER_TEMP/out"
+          test -s "$RUNNER_TEMP/out/d_short/d_short_1x1.mp4"
+          sleep 2
+          if pgrep -l ffmpeg; then echo "::error::ffmpeg still running after quit"; exit 1; fi
+
+      - name: Package
+        run: ditto -c -k --keepParent "dist/os.10.vs.app" os.10.vs-macos.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: os.10.vs-macos
+          path: os.10.vs-macos.zip
+          retention-days: 14
