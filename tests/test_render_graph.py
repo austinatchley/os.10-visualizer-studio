@@ -19,7 +19,7 @@ from vp.aspects import ASPECTS
 from vp.config import resolve_style
 from vp.reactive import ReactiveClip
 from vp.render import RenderAssets, build_commands, build_graph, output_size, plan_for
-from vp.track import Track
+from vp.track import ClipOptions, Track
 
 SNAPSHOTS = Path(__file__).parent / "snapshots" / "render_graphs.json"
 
@@ -43,7 +43,14 @@ CLIP_TIMELINE = [
 ]
 
 
-def _track(style: dict, clips: bool = False) -> Track:
+# In-point + constant slow-mo on one clip, a ramp from 0.5x to 2x on the other (#109).
+CLIP_OPTIONS = {
+    Path("/tracks/demo/clips/a.mp4"): ClipOptions(start=2.5, speed=0.5),
+    Path("/tracks/demo/clips/b.mov"): ClipOptions(start=1.0, speed=0.5, ramp_to=2.0),
+}
+
+
+def _track(style: dict, clips: bool = False, clip_options: bool = False) -> Track:
     return Track(
         root=Path("/tracks/demo"),
         audio=Path("/tracks/demo/audio.wav"),
@@ -54,6 +61,7 @@ def _track(style: dict, clips: bool = False) -> Track:
         overrides={"cuts": None},
         clips=[p for p in CLIP_TIMELINE if "clips" in p.parts] if clips else [],
         timeline=list(CLIP_TIMELINE) if clips else [],
+        clip_options=dict(CLIP_OPTIONS) if clip_options else {},
     )
 
 
@@ -111,6 +119,8 @@ def _cases():
     )
     # Video clips as segments (#14): looped/trimmed inputs, fps-conformed chains.
     yield "clips", {}, "horizontal", False, {"clips": True}
+    # In-points, speed and a speed ramp (#109).
+    yield "clip-options", {}, "horizontal", False, {"clips": True, "clip_options": True}
     # Whole image over a blurred fill (#115), on stills and clips.
     yield "fit-contain", {"fit": "contain"}, "vertical", False, {}
     yield "fit-contain-clips", {"fit": "contain"}, "horizontal", False, {"clips": True}
@@ -132,7 +142,9 @@ def _clips(extra: dict, size: tuple[int, int]) -> tuple[ReactiveClip, ...]:
 
 
 def _commands(style, aspect_key, preview, extra) -> list[list[str]]:
-    track = _track(style, clips=bool(extra.get("clips")))
+    track = _track(
+        style, clips=bool(extra.get("clips")), clip_options=bool(extra.get("clip_options"))
+    )
     aspect = ASPECTS[aspect_key]
     window = (0.0, 60.0) if aspect.kind == "horizontal" else (8.0, 53.0)
     plan = plan_for(track, BEATMAP, window, preview)

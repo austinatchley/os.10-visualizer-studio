@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -17,6 +18,30 @@ from .manifest import (
     scan_images,
 )
 from .plan import IMAGE, VIDEO
+
+SPEED_MIN, SPEED_MAX = 0.25, 4.0
+CLIP_OPTION_KEYS = ("start", "speed", "ramp_to")
+
+
+@dataclass(frozen=True)
+class ClipOptions:
+    """How one clip plays (#109): from `start` seconds into the file, at `speed`,
+    or ramping linearly from `speed` to `ramp_to` across its segment."""
+
+    start: float = 0.0
+    speed: float = 1.0
+    ramp_to: float | None = None
+
+    def source_time(self, t: float, duration: float) -> float:
+        """Seconds of source after the in-point shown at segment time `t`.
+
+        A ramp integrates a linearly changing speed: s0*t + (s1-s0)*t^2/(2*D)."""
+        if self.ramp_to is None or duration <= 0:
+            return self.speed * t
+        return self.speed * t + (self.ramp_to - self.speed) * t * t / (2 * duration)
+
+    def as_list(self) -> list:
+        return [self.start, self.speed, self.ramp_to]
 
 
 @dataclass
@@ -35,6 +60,8 @@ class Track:
     # Segment `i` shows `media[i % len(media)]` (#14).
     timeline: list[Path] = field(default_factory=list)
     post: dict = field(default_factory=dict)  # posting-kit text templates (#53)
+    # In-points and speeds by clip path (#109); clips not listed play from 0 at 1x.
+    clip_options: dict[Path, ClipOptions] = field(default_factory=dict)
 
     @property
     def media(self) -> list[Path]:
@@ -159,6 +186,48 @@ def _find_timeline(root: Path, manifest: dict, images: list[Path], clips: list[P
     return items
 
 
+def _option_number(rel: str, key: str, value, low: float, high: float | None) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError(f"clip_options[{rel!r}].{key} must be a number")
+    if value < low or (high is not None and value > high):
+        bounds = f"between {low} and {high}" if high is not None else f">= {low}"
+        raise ValueError(f"clip_options[{rel!r}].{key} must be {bounds}")
+    return float(value)
+
+
+def _find_clip_options(root: Path, manifest: dict, clips: list[Path]) -> dict[Path, ClipOptions]:
+    """`clip_options`: {"clips/a.mp4": {"start": 2.5, "speed": 0.5, "ramp_to": 2}}.
+
+    Keys are clip paths relative to the track folder. An entry for a clip the
+    track doesn't have warns and is ignored, so deleting a clip never breaks
+    the track."""
+    raw = manifest.get("clip_options")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("clip_options must map clip paths to {start, speed, ramp_to}")
+    known = {p.resolve(): p for p in clips}
+    options: dict[Path, ClipOptions] = {}
+    for rel, opts in raw.items():
+        path = known.get((root / str(rel)).resolve())
+        if path is None:
+            msg = f"ignoring clip_options for {rel!r}: not one of this track's clips"
+            warnings.warn(msg, UserWarning, stacklevel=3)
+            continue
+        if not isinstance(opts, dict) or set(opts) - set(CLIP_OPTION_KEYS):
+            keys = ", ".join(CLIP_OPTION_KEYS)
+            raise ValueError(f"clip_options[{rel!r}] must be an object with only: {keys}")
+        ramp = opts.get("ramp_to")
+        options[path] = ClipOptions(
+            start=_option_number(rel, "start", opts.get("start", 0), 0.0, None),
+            speed=_option_number(rel, "speed", opts.get("speed", 1), SPEED_MIN, SPEED_MAX),
+            ramp_to=None
+            if ramp is None
+            else _option_number(rel, "ramp_to", ramp, SPEED_MIN, SPEED_MAX),
+        )
+    return options
+
+
 def load_track(root: Path, overrides: dict | None = None) -> Track:
     root = root.resolve()
     if not root.is_dir():
@@ -170,6 +239,8 @@ def load_track(root: Path, overrides: dict | None = None) -> Track:
     images = _find_images(root, manifest)
     clips = _find_clips(root, manifest)
     timeline = _find_timeline(root, manifest, images, clips)
+    in_timeline = [p for p in timeline if media_kind(p) == VIDEO]
+    clip_options = _find_clip_options(root, manifest, list(dict.fromkeys(clips + in_timeline)))
 
     title = manifest.get("title")
     if not title:
@@ -199,4 +270,5 @@ def load_track(root: Path, overrides: dict | None = None) -> Track:
         clips=clips,
         timeline=timeline,
         post=resolve_post(manifest.get("post")),
+        clip_options=clip_options,
     )

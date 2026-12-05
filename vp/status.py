@@ -91,6 +91,12 @@ def render_fingerprint(
         # Only tracks that use clips or an explicit timeline carry these keys, so
         # image-only fingerprints (and their sidecars) are unchanged by #14.
         payload["inputs"]["timeline"] = [_file_identity(p) for p in track.timeline]
+    if track.clip_options:
+        # Same rule for clip in-points and speeds (#109): only set when used.
+        payload["clip_options"] = sorted(
+            [p.relative_to(track.root).as_posix(), *opts.as_list()]
+            for p, opts in track.clip_options.items()
+        )
     blob = json.dumps(payload, sort_keys=True, default=str, separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()
 

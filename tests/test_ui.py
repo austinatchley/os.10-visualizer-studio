@@ -960,3 +960,20 @@ def test_timeline_stays_valid_when_media_change(client, clip_bytes, tmp_path):
     assert media["clips"] == [] and [m["name"] for m in media["timeline"]] == ["01.jpg"]
     assert not (Path(client.app.state.root) / "demo_track" / "clips" / "c.mp4").exists()
     assert client.get("/api/tracks/demo_track").status_code == 200
+
+
+def test_deleting_a_clip_drops_its_options(client, clip_bytes):
+    """A deleted clip's in-point and speed leave track.json with it (#109)."""
+    for name in ("c.mp4", "d.mp4"):
+        client.post(
+            "/api/tracks/demo_track/clips", files=[("clips", (name, clip_bytes, "video/mp4"))]
+        )
+    path = Path(client.app.state.root) / "demo_track" / "track.json"
+    manifest = json.loads(path.read_text())
+    manifest["clip_options"] = {"clips/c.mp4": {"start": 1}, "clips/d.mp4": {"speed": 2}}
+    path.write_text(json.dumps(manifest))
+
+    client.request("DELETE", "/api/tracks/demo_track/clips", json={"names": ["c.mp4"]})
+    assert _manifest(client)["clip_options"] == {"clips/d.mp4": {"speed": 2}}
+    client.request("DELETE", "/api/tracks/demo_track/clips", json={"names": ["d.mp4"]})
+    assert "clip_options" not in _manifest(client)

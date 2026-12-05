@@ -40,7 +40,7 @@ from .schematic import draw_linework, seed_for
 from .schematic import generate as generate_schematic
 from .status import invalidate, record, render_fingerprint
 from .textures import DEFAULT_TEXTURES_DIR, resolve_texture
-from .track import Track
+from .track import ClipOptions, Track
 
 HUD_FADE_IN = 0.3
 HUD_FADE_DUR = 0.8
@@ -265,14 +265,32 @@ def _segment_frames(seg, fps: int) -> int:
     return max(2, math.ceil(seg.duration * fps) + 2)
 
 
-def _segment_input(seg, path: Path, fps: int) -> list[str]:
+def _segment_input(seg, path: Path, fps: int, clip: ClipOptions | None = None) -> list[str]:
     """A still is one decoded frame (zoompan holds it); a clip is read from its
-    start and looped (`-stream_loop -1`) when it is shorter than the segment, then
-    cut to length by `-t` and the chain's `trim` (#14)."""
+    in-point (`-ss`, #109) and looped (`-stream_loop -1`) when it runs out before
+    the segment does, then cut to length by `-t` and the chain's `trim` (#14).
+    `-t` counts source seconds, so a fast clip reads more of the file."""
     if seg.kind != VIDEO:
         return ["-i", str(path)]
-    seconds = (_segment_frames(seg, fps) + 1) / fps
-    return ["-stream_loop", "-1", "-t", f"{seconds:.3f}", "-i", str(path)]
+    clip = clip or ClipOptions()
+    shown = (_segment_frames(seg, fps) + 1) / fps
+    seconds = max(clip.source_time(shown, seg.duration), 1.0 / fps)
+    seek = ["-ss", f"{clip.start:.3f}"] if clip.start > 0 else []
+    return [*seek, "-stream_loop", "-1", "-t", f"{seconds:.3f}", "-i", str(path)]
+
+
+def _speed_filter(clip: ClipOptions, duration: float) -> list[str]:
+    """Retime a clip's frames before `fps` resamples them (#109).
+
+    Constant speed divides the timestamps. A ramp inverts source time
+    T = s0*t + k*t^2 (k = (s1-s0)/2D) for output time t:
+    t = (sqrt(s0^2 + 4kT) - s0) / 2k."""
+    if clip.ramp_to is None or clip.ramp_to == clip.speed or duration <= 0:
+        return [] if clip.speed == 1.0 else [f"setpts=(PTS-STARTPTS)/{clip.speed:g}"]
+    s0, k = clip.speed, (clip.ramp_to - clip.speed) / (2 * duration)
+    # max(0, ...): a slowing ramp can pass its peak in the frames of headroom.
+    root = f"sqrt(max(0,{s0 * s0:.6f}+{4 * k:.6f}*(PTS-STARTPTS)*TB))"
+    return [f"setpts='({root}-{s0:.6f})/{2 * k:.6f}/TB'"]
 
 
 def plan_for(
@@ -404,7 +422,13 @@ def _fit_filters(fit: str, width: int, height: int, i: int) -> list[str]:
 
 
 def _segment_chain(
-    seg, i: int, style: dict, size: tuple[int, int], beatmap: dict, window_start: float
+    seg,
+    i: int,
+    style: dict,
+    size: tuple[int, int],
+    beatmap: dict,
+    window_start: float,
+    clip: ClipOptions | None = None,
 ) -> str:
     width, height = size
     fps = int(style["fps"])
@@ -425,7 +449,7 @@ def _segment_chain(
     # A clip is conformed to the output frame rate first, then zoompan maps each
     # input frame to one output frame (d=1), so `on` still counts segment frames
     # and the drift/punch math is the same as for a still.
-    chain = [f"fps={fps}"] if video else []
+    chain = [*_speed_filter(clip or ClipOptions(), seg.duration), f"fps={fps}"] if video else []
     chain += _fit_filters(style["fit"], width * supersample, height * supersample, i)
     chain += [
         "setsar=1",
@@ -511,8 +535,9 @@ def build_graph(
     # follow an explicit counter per stage.
     footage_inputs: list[str] = []
     media = track.media
-    for seg in segments:
-        footage_inputs += _segment_input(seg, media[seg.media_index], fps)
+    clips = [track.clip_options.get(media[seg.media_index]) for seg in segments]
+    for seg, clip in zip(segments, clips, strict=True):
+        footage_inputs += _segment_input(seg, media[seg.media_index], fps, clip)
     index = len(segments)
     tex_idx = None
     if assets.texture:
@@ -544,7 +569,8 @@ def build_graph(
 
     # --- Footage stage: segments, crossfades, texture, grade, linework. ---
     parts = [
-        _segment_chain(seg, i, style, size, beatmap, window_start) for i, seg in enumerate(segments)
+        _segment_chain(seg, i, style, size, beatmap, window_start, clips[i])
+        for i, seg in enumerate(segments)
     ]
     prev = "v0"
     for i in range(1, len(segments)):
