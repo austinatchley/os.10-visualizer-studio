@@ -25,7 +25,7 @@ from .fonts import READOUT_FONT, resolve_face, style_faces
 from .readouts import wants_readouts
 from .textures import DEFAULT_TEXTURES_DIR, resolve_texture
 
-RENDER_VERSION = 8
+RENDER_VERSION = 9  # 9: #108 planar-RGB overlays, bilinear layers, x264 faster
 SIDECAR_SUFFIX = ".vp.json"
 
 

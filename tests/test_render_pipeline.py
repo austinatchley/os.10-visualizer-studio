@@ -96,11 +96,14 @@ def _hashes(path: Path) -> list[str]:
 
 def _single_process(footage: list[str], composite: list[str]) -> list[str]:
     """The pre-#97 shape: one ffmpeg, the compositor chains reading the footage
-    label directly (no pipe, no bridge chains), its inputs after the footage's."""
+    label directly (no pipe), its inputs after the footage's."""
     f_graph = footage[footage.index("-filter_complex") + 1].split(";")
     c_graph = composite[composite.index("-filter_complex") + 1].split(";")
-    src = re.fullmatch(rf"\[(\w+)\]format=rgb24\[{FOOTAGE}\]", f_graph[-1]).group(1)
-    assert c_graph[0] == f"[0:v]settb=AVTB,setpts=PTS-STARTPTS[{FOOTAGE}]"
+    assert re.fullmatch(rf"\[\w+\]format=rgb24\[{FOOTAGE}\]", f_graph[-1])
+    # The compositor's bridge chain (format, timebase) now reads the footage
+    # label instead of the pipe; everything after it reads its output.
+    bridge = re.fullmatch(rf"\[0:v\](.*)\[{FOOTAGE}\]", c_graph[0]).group(1)
+    src = "bridged"
     f_inputs = footage[footage.index("-y") + 1 : footage.index("-filter_complex")]
     c_inputs = composite[composite.index("-y") + 1 + RAW_INPUT : composite.index("-filter_complex")]
     shift = f_inputs.count("-i") - 1  # compositor input k (k >= 1) moves to shift + k
@@ -108,7 +111,8 @@ def _single_process(footage: list[str], composite: list[str]) -> list[str]:
     def renumber(chain: str) -> str:
         return re.sub(r"\[(\d+):([va])\]", lambda m: f"[{int(m[1]) + shift}:{m[2]}]", chain)
 
-    chains = f_graph[:-1] + [renumber(c).replace(f"[{FOOTAGE}]", f"[{src}]") for c in c_graph[1:]]
+    chains = [*f_graph, f"[{FOOTAGE}]{bridge}[{src}]"]
+    chains += [renumber(c).replace(f"[{FOOTAGE}]", f"[{src}]") for c in c_graph[1:]]
     head = composite[: composite.index("-y") + 1]
     tail = composite[composite.index("-filter_complex") + 2 :]
     return [*head, *f_inputs, *c_inputs, "-filter_complex", ";".join(chains), *tail]

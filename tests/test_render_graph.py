@@ -142,6 +142,11 @@ def _commands(style, aspect_key, preview, extra) -> list[list[str]]:
         texture=Path("/tmp/vp/texture.png") if extra.get("texture") else None,
         schematic=Path("/tmp/vp/schematic.png") if extra.get("schematic") else None,
         reactive=_clips(extra, size),
+        # Real renders overlay the HUD as bands (title, bottom gradient; #108).
+        hud_bands=(
+            (Path("/tmp/vp/hud_band0.png"), size[1] // 8),
+            (Path("/tmp/vp/hud_band1.png"), size[1] * 3 // 4),
+        ),
     )
     graph = build_graph(track, plan, BEATMAP, size, assets, preview)
     return build_commands(
@@ -213,7 +218,7 @@ def test_graph_is_well_formed(name):
     i = composite.index("pipe:0")
     assert composite[i - 1 - len(head) : i - 1] == head
     graph = composite[composite.index("-filter_complex") + 1]
-    assert graph.startswith("[0:v]settb=AVTB,setpts=PTS-STARTPTS[footage]")
+    assert graph.startswith("[0:v]format=gbrp,settb=AVTB,setpts=PTS-STARTPTS[footage]")
     assert "[vout]" in graph
     has_audio = "[aout]" in graph
     assert has_audio is (not preview)
@@ -263,3 +268,34 @@ def test_constant_zoom_stills_render_one_frame_and_loop():
         assert ":d=1:" in chain and frames > 1
     for chain in moving:
         assert "loop=" not in chain and ":d=1:" not in chain
+
+
+def test_hud_bands_are_lossless(tmp_path):
+    """Overlaying the bands at their rows rebuilds the HUD exactly (#108)."""
+    from PIL import Image
+
+    from vp.render import HUD_BAND_GAP, hud_bands
+
+    hud = Image.new("RGBA", (320, 400), (0, 0, 0, 0))
+    hud.paste((255, 255, 255, 200), (10, 20, 300, 60))  # title
+    hud.paste((40, 40, 40, 90), (0, 60 + HUD_BAND_GAP - 1, 320, 120))  # joins the title band
+    hud.paste((0, 0, 0, 160), (0, 300, 320, 400))  # bottom gradient
+    hud.save(tmp_path / "hud.png")
+
+    bands = hud_bands(tmp_path / "hud.png", tmp_path)
+    assert [y for _, y in bands] == [20, 300]
+
+    rebuilt = Image.new("RGBA", hud.size, (0, 0, 0, 0))
+    for path, y in bands:
+        rebuilt.paste(Image.open(path), (0, y))
+    assert rebuilt.tobytes() == hud.tobytes()
+
+
+def test_empty_hud_still_has_one_band(tmp_path):
+    from PIL import Image
+
+    from vp.render import hud_bands
+
+    Image.new("RGBA", (64, 64), (0, 0, 0, 0)).save(tmp_path / "hud.png")
+    bands = hud_bands(tmp_path / "hud.png", tmp_path)
+    assert len(bands) == 1 and bands[0][1] == 0

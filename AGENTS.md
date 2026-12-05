@@ -55,7 +55,7 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   name. `render.window_for` (studio previews/exports) is always hook 1.
 - **Audio.** `loudnorm -14 LUFS`, true peak -1.5 dBTP, then `aresample=48000`. AAC 192k.
   The 48 kHz choice is the video-deliverable convention, not a quality requirement.
-- **Video.** H.264 CRF 18, 30 fps, `yuv420p` with TV range (`scale=out_range=tv`),
+- **Video.** H.264 CRF 18 (preset `faster`, #108), 30 fps, `yuv420p` with TV range (`scale=out_range=tv`),
   `+faststart`.
 - **Cuts.** Energy-reactive (sections/drops + energy-scaled interval); `overrides.cuts`
   replaces them. Crossfade is clamped to 40% of the shortest segment.
