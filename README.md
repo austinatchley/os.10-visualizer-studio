@@ -551,9 +551,9 @@ branch/commit/PR flow and checklist. Issue and PR templates live in `.github/`.
   `full`. Check `vp inspect`.
 - **Desktop app says it needs ffmpeg** — `brew install ffmpeg`, or set `VP_FFMPEG_DIR`
   to a folder that holds `ffmpeg` and `ffprobe`; then reopen the app.
-- **Renders too slow** — with the default look a full 16:9 render takes about 2.4× the
-  track length on 4 cores (a 90 s track: ~220 s, of which ~47 s draws the reactive
-  layers and the rest is the two-process ffmpeg pass; #97). The render is CPU-bound, so
+- **Renders too slow** — with the default look a full 16:9 render takes about 2× the
+  track length on 4 cores (#97, #108: about 17% less than the 2.4× before #108). The
+  reactive layers are drawn first; the rest is the two-process ffmpeg pass. The render is CPU-bound, so
   more cores help directly. `--supersample 1` is faster but slightly softer. Use
   `--variant-jobs 2-3` to overlap the short hooks with the 16:9 full render.
 

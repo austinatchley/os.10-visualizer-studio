@@ -298,7 +298,7 @@ compositing stage (ffmpeg #2, stdin = the footage):
 → HUD PNG overlay (alpha fade-in)
 → global fades → scale=out_range=tv,format=yuv420p
 audio: atrim(window) → loudnorm -14 LUFS → aresample 48k → afade
-encode: libx264 crf 18, preset medium, AAC 192k, +faststart, yuv420p, 30 fps
+encode: libx264 crf 18, preset faster (#108; was medium), AAC 192k, +faststart, yuv420p, 30 fps
 ```
 
 FFmpeg 6 runs most of a filtergraph on one thread, so a single process used about 2.6

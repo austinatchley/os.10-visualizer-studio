@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from .aspects import ASPECTS, Aspect
@@ -221,6 +222,10 @@ class RenderAssets:
     texture: Path | None = None  # already cover-cropped to the output size
     schematic: Path | None = None  # static circuit linework, full frame (#83)
     reactive: tuple[ReactiveClip, ...] = ()  # per-frame layers, bottom first (#81, #82)
+    # The HUD cut into the row bands that have any alpha, as (png, y). Overlaying
+    # only those is lossless and skips the empty middle of the frame (#108).
+    # Empty: overlay `hud` full-frame.
+    hud_bands: tuple[tuple[Path, int], ...] = ()
 
 
 FOOTAGE = "footage"  # label of the footage stage's output, and of the compositor's input
@@ -338,7 +343,33 @@ def prepare_assets(
         board = generate_schematic(size, seed_for(track.id), float(style["schematic_density"]))
         schematic = tmp / "schematic.png"
         draw_linework(board, float(style["schematic_opacity"])).save(schematic)
-    return RenderAssets(hud, texture, schematic)
+    return RenderAssets(hud, texture, schematic, hud_bands=hud_bands(hud, tmp))
+
+
+HUD_BAND_GAP = 64  # transparent runs shorter than this stay inside one band
+
+
+def hud_bands(hud: Path, tmp: Path) -> tuple[tuple[Path, int], ...]:
+    """Crop the HUD into full-width bands of rows that have any alpha.
+
+    Returns (png, y) per band, top first. A fully transparent HUD yields one
+    1-row band, so the graph keeps the same shape."""
+    img = Image.open(hud).convert("RGBA")
+    rows = np.flatnonzero(np.asarray(img.getchannel("A")).max(axis=1)).tolist()
+    if not rows:
+        rows = [0]
+    spans: list[list[int]] = [[rows[0], rows[0] + 1]]
+    for y in rows[1:]:
+        if y - spans[-1][1] < HUD_BAND_GAP:
+            spans[-1][1] = y + 1
+        else:
+            spans.append([y, y + 1])
+    bands = []
+    for i, (y0, y1) in enumerate(spans):
+        path = tmp / f"hud_band{i}.png"
+        img.crop((0, y0, img.width, y1)).save(path)
+        bands.append((path, y0))
+    return tuple(bands)
 
 
 FILL_SCALE = 8  # the contain fill is blurred at 1/8 size: smooth and cheap
@@ -440,7 +471,9 @@ def _grade_filters(style: dict) -> list[str]:
         finish.append(f"colorchannelmixer=rr={gain:.3f}:gg={gain:.3f}:bb={gain:.3f}")
     vignette = float(style["vignette"])
     if vignette > 0:
-        finish.append(f"vignette=angle=(PI/5)*(1+{vignette:.3f}*1.6)")
+        # dither=0: the ±1-level dither cost more than the rest of the vignette
+        # and is invisible under the grain and the encode (#108).
+        finish.append(f"vignette=angle=(PI/5)*(1+{vignette:.3f}*1.6):dither=0")
     grain = float(style["grain"])
     if grain > 0:
         # Luma-only grain: noise on the Y plane, so it never adds chroma speckle
@@ -497,8 +530,12 @@ def build_graph(
     if not preview:
         audio_idx, index = index, index + 1
         inputs += ["-i", str(track.audio)]
-    hud_idx, index = index, index + 1
-    inputs += _still_input(assets.hud, fps, duration)
+    hud_layers = assets.hud_bands or ((assets.hud, 0),)
+    hud_idx: list[int] = []
+    for path, _y in hud_layers:
+        hud_idx.append(index)
+        index += 1
+        inputs += _still_input(path, fps, duration)
     re_idx: list[int] = []
     for clip in assets.reactive:
         re_idx.append(index)
@@ -542,25 +579,31 @@ def build_graph(
     # --- Compositing stage: reactive layers, HUD, fades, audio. ---
     # The pipe carries frames, not timestamps; restore the timebase the footage
     # chain had so the overlays sync exactly as in a single graph.
-    parts = [f"[0:v]settb=AVTB,setpts=PTS-STARTPTS[{FOOTAGE}]"]
+    # Overlays blend in planar RGB (gbrp/gbrap): cheaper than packed rgb24/rgba
+    # and within rounding of it (#108).
+    parts = [f"[0:v]format=gbrp,settb=AVTB,setpts=PTS-STARTPTS[{FOOTAGE}]"]
     prev = FOOTAGE
     for n, (idx, clip) in enumerate(zip(re_idx, assets.reactive, strict=True)):
-        scale = f"scale={clip.scale_to[0]}:{clip.scale_to[1]}," if clip.scale_to else ""
+        # Reduced-res layers upscale bilinearly: soft glows, not edges (#108).
+        scale = (
+            f"scale={clip.scale_to[0]}:{clip.scale_to[1]}:flags=bilinear," if clip.scale_to else ""
+        )
         parts.append(
-            f"[{idx}:v]format=rgba,{scale}"
+            f"[{idx}:v]format=gbrap,{scale}"
             f"fade=t=in:st={HUD_FADE_IN}:d={HUD_FADE_DUR}:alpha=1,"
             f"settb=AVTB,setpts=PTS-STARTPTS[re{n}]"
         )
-        parts.append(f"[{prev}][re{n}]overlay={clip.x}:{clip.y}:format=auto[vr{n}]")
+        parts.append(f"[{prev}][re{n}]overlay={clip.x}:{clip.y}:format=gbrp[vr{n}]")
         prev = f"vr{n}"
 
-    parts.append(
-        f"[{hud_idx}:v]format=rgba,"
-        f"fade=t=in:st={HUD_FADE_IN}:d={HUD_FADE_DUR}:alpha=1,"
-        f"settb=AVTB,setpts=PTS-STARTPTS[hud]"
-    )
-    parts.append(f"[{prev}][hud]overlay=0:0:format=auto[vg]")
-    prev = "vg"
+    for n, (idx, (_path, y)) in enumerate(zip(hud_idx, hud_layers, strict=True)):
+        parts.append(
+            f"[{idx}:v]format=gbrap,"
+            f"fade=t=in:st={HUD_FADE_IN}:d={HUD_FADE_DUR}:alpha=1,"
+            f"settb=AVTB,setpts=PTS-STARTPTS[hud{n}]"
+        )
+        parts.append(f"[{prev}][hud{n}]overlay=0:{y}:format=gbrp[vg{n}]")
+        prev = f"vg{n}"
 
     fades = fade_times(style["fade_in"], style["fade_out"], duration)
     # Fades cover the whole frame (overlays included); then the output range.
@@ -613,7 +656,8 @@ def build_commands(
         "-c:v",
         "libx264",
         "-preset",
-        "veryfast" if preview else "medium",
+        # faster, not medium: ~14% less CPU for an invisible change at CRF 18 (#108).
+        "veryfast" if preview else "faster",
         "-crf",
         "23" if preview else "18",
     ]
