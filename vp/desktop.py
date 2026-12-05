@@ -452,6 +452,22 @@ def smoke_check(url: str, track: str | None = None, log=print) -> bool:
         return False
 
 
+def smoke_logger(path: Path):
+    """Print to the console (when there is one) and append to `path`.
+
+    A windowed Windows build has no stdout, so CI reads the log file instead."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("")
+
+    def log(line: str) -> None:
+        if sys.stdout is not None:
+            print(line, flush=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+
+    return log
+
+
 # --- Entry point ----------------------------------------------------------------------
 
 
@@ -507,10 +523,11 @@ def run(args: argparse.Namespace) -> int:
     )
     studio.window = window
     result = {"ok": True}
+    log = smoke_logger(config_dir() / "smoke.log") if args.smoke else print
 
     def started() -> None:
         if args.smoke:
-            result["ok"] = smoke_check(studio.url, args.smoke_track)
+            result["ok"] = smoke_check(studio.url, args.smoke_track, log=log)
             window.destroy()
         elif first_run and persist is not None:
             # Ask once where the tracks live; cancelling keeps ~/os.10.vs.
@@ -522,7 +539,7 @@ def run(args: argparse.Namespace) -> int:
     webview.start(started, private_mode=False, storage_path=str(storage), debug=args.debug)
     clean = studio.stop()
     if args.smoke:
-        print(f"smoke: renders stopped cleanly: {clean}")
+        log(f"smoke: renders stopped cleanly: {clean}")
     return 0 if (result["ok"] and clean) else 1
 
 

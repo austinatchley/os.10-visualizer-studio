@@ -670,7 +670,9 @@ def run_ffmpeg(
 
 
 def _broken_pipe(code: int, err: str) -> bool:
-    return code == -signal.SIGPIPE or "Broken pipe" in err
+    # Windows has no SIGPIPE; there the writer only reports it in stderr.
+    sigpipe = getattr(signal, "SIGPIPE", None)
+    return (sigpipe is not None and code == -sigpipe) or "Broken pipe" in err
 
 
 def _pipeline(cmds, duration, progress, cancel) -> list[tuple[int, str]]:
