@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -236,6 +237,7 @@ def test_youtube_expired_refresh_token_message():
         youtube.access_token({"client_id": "a", "client_secret": "b", "refresh_token": "c"}, client)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no Unix file modes")
 def test_creds_are_private(tmp_path, monkeypatch):
     monkeypatch.setenv("VP_CONFIG_DIR", str(tmp_path / "cfg"))
     path = creds.save("youtube", {"refresh_token": "r"})

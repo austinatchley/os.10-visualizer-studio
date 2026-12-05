@@ -152,7 +152,10 @@ def _commands(style, aspect_key, preview, extra) -> list[list[str]]:
 def _split(cmd: list[str]) -> tuple[list[str], list[str]]:
     """(args without the filtergraph, the filtergraph one chain per entry)."""
     graph = cmd[cmd.index("-filter_complex") + 1]
-    return [a for a in cmd if a != graph], graph.split(";")
+    # The cases use POSIX paths (/tmp/vp/...), which Windows prints with
+    # backslashes; the engine never writes a backslash itself.
+    args = [a.replace("\\", "/") for a in cmd if a != graph]
+    return args, graph.replace("\\", "/").split(";")
 
 
 def _load() -> dict:

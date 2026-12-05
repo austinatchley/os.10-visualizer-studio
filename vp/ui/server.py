@@ -146,7 +146,7 @@ def _persist_order(folder: Path, names: list[str]) -> None:
     rel: list[str] = []
     for n in names:
         candidate = d / n
-        rel.append(str(candidate.relative_to(folder)) if candidate.is_file() else n)
+        rel.append(candidate.relative_to(folder).as_posix() if candidate.is_file() else n)
     manifest = read_manifest(folder)
     manifest["images"] = rel
     write_manifest(folder, manifest)
@@ -418,7 +418,7 @@ def _job_summary(job: Job, out: Path) -> dict:
         path = Path(path_value)
         if path.exists():
             try:
-                rel = os.path.relpath(path, out)
+                rel = Path(os.path.relpath(path, out)).as_posix()  # a URL, even on Windows
                 url = f"/api/files/{rel}"
             except ValueError:
                 url = None

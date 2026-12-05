@@ -445,6 +445,8 @@ def smoke_check(url: str, track: str | None = None, log=print) -> bool:
             time.sleep(0.5)
         if status["status"] not in ("done", "skipped"):
             raise RuntimeError(f"export {status['status']}: {status['error']}")
+        if "\\" in (status["url"] or ""):
+            raise ValueError(f"export URL has a backslash: {status['url']}")
         log(f"smoke: export ok {status['url']}")
         return True
     except Exception as exc:  # noqa: BLE001 - report any failure as a failed smoke test
