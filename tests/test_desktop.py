@@ -102,6 +102,14 @@ def test_missing_ffmpeg_page_says_how_to_install():
     assert "needs ffmpeg" in html and "<code>" in html
 
 
+def test_smoke_logger_writes_a_file(tmp_path, capsys):
+    log = desktop.smoke_logger(tmp_path / "logs" / "smoke.log")
+    log("smoke: one")
+    log("smoke: two")
+    assert (tmp_path / "logs" / "smoke.log").read_text() == "smoke: one\nsmoke: two\n"
+    assert "smoke: two" in capsys.readouterr().out
+
+
 # --- webview quirks ---------------------------------------------------------------
 
 

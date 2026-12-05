@@ -179,5 +179,7 @@ def test_cancel_stops_both_stages(setup):
 
     with pytest.raises(RenderCancelled):
         run_ffmpeg(cmds, plan.duration, progress=lambda *_: None, cancel=cancel)
+    if shutil.which("pgrep") is None:
+        return  # Windows: the cancel itself is the check; no pgrep to list leftovers
     out = subprocess.run(["pgrep", "-f", str(tmp)], capture_output=True, text=True).stdout
     assert out.strip() == ""  # no ffmpeg left running on this render's files

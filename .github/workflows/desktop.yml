@@ -15,6 +15,7 @@ on:
       - "vp/desktop.py"
       - "vp/ui/**"
       - "vp/reactive.py"
+      - "vp/render.py"
       - "pyproject.toml"
       - ".github/workflows/desktop.yml"
   workflow_dispatch:
@@ -70,4 +71,55 @@ jobs:
         with:
           name: os.10.vs-macos
           path: os.10.vs-macos.zip
+          retention-days: 14
+
+  windows-app:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install ffmpeg
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[desktop]" "pyinstaller>=6.10"
+
+      - name: Generate fixtures
+        run: python scripts/make_fixtures.py
+
+      - name: Build the app
+        run: pyinstaller --noconfirm packaging/os10vs.spec
+
+      - name: Smoke test
+        env:
+          VP_DESKTOP_HOME: ${{ runner.temp }}/app-home
+        run: |
+          # A windowed (console=False) exe detaches from the shell; wait for it.
+          out="$RUNNER_TEMP/out"
+          status=0
+          powershell -Command "\$p = Start-Process -FilePath 'dist/os.10.vs/os.10.vs.exe' -ArgumentList '--smoke','--smoke-track','d_short','--tracks','fixtures','--out','$out' -PassThru -Wait; exit \$p.ExitCode" || status=$?
+          cat "$VP_DESKTOP_HOME/smoke.log" || true
+          test "$status" -eq 0
+          test -s "$out/d_short/d_short_1x1.mp4"
+          if tasklist | grep -i ffmpeg; then echo "::error::ffmpeg still running after quit"; exit 1; fi
+
+      - name: Package
+        run: powershell -Command "Compress-Archive -Path dist/os.10.vs -DestinationPath os.10.vs-windows.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: os.10.vs-windows
+          path: os.10.vs-windows.zip
           retention-days: 14
