@@ -73,7 +73,7 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 | `vp/creds.py` | Publishing credentials in `~/.config/vp/` (mode 600) |
 | `vp/status.py` | Render fingerprints + `.vp.json` sidecars for idempotency (CLI + UI) |
 | `vp/cli.py` | `analyze`, `inspect`, `render`, `batch`, `init`, `ui` |
-| `vp/ui/` | FastAPI server + static studio (track picker, editor, export jobs, Post panel) |
+| `vp/ui/` | FastAPI server + static studio (track picker, media/timeline editor, style editor, export jobs, Post panel) |
 | `vp/ui/types/` | Dev-only `tsc` types: generated `openapi.json` + `api.d.ts`, hand-written `studio.d.ts` (aliases + client state) |
 | `scripts/gen_api_types.py` | Regenerates `vp/ui/types/openapi.json` and `api.d.ts` from the Pydantic models |
 | `vp/ui/models.py` | Pydantic request/response models; `Style` is generated from `STYLE_FIELDS` (the `/openapi.json` contract) |
@@ -170,6 +170,9 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
   post goes in `<id>_published.json` right after it succeeds, keyed by the render's
   fingerprint, so reruns can't double-post. Tests use `httpx.MockTransport` and never touch
   the network. Credentials only ever go in `creds.config_dir()`.
+  The studio edits clips and `timeline` through `vp/ui/server.py` (#105); any route
+  that adds or removes media must call `_sync_media` so `track.json` never names a
+  missing file.
 - **Determinism.** No random effects without a fixed seed (grain uses one).
 
 ## Current work and next steps

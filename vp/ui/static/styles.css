@@ -391,3 +391,18 @@ h3 { margin: 1.2rem 0 0.6rem; font-size: 0.85rem; text-transform: uppercase; let
 .post-thumb img { height: 140px; border-radius: 4px; border: 1px solid var(--border); display: block; }
 .post-thumbs .dim { font-size: 0.8rem; }
 @media (max-width: 900px) { .post-bar { grid-template-columns: 1fr; } }
+
+/* Media panel (#105): clips and the timeline order */
+.image-card video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.image-card .media-badge {
+  position: absolute; top: 4px; left: 4px;
+  padding: 0.05rem 0.35rem; border-radius: 4px;
+  font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.06em;
+  background: rgba(7, 16, 31, 0.8); color: var(--accent); border: 1px solid var(--accent-2);
+}
+.image-card.clip { border-color: var(--accent-2); }
+.image-card.broken { border-color: var(--danger); }
+.image-card.broken video { opacity: 0.25; }
+.image-card.broken .media-badge { color: var(--danger); border-color: var(--danger); }
+.media-mode { font-size: 0.8rem; margin-top: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
+.media-mode:empty { display: none; }

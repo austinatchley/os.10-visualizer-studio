@@ -377,6 +377,13 @@ and exports byte-identical to a headless run. Key constraints:
   explicit order the UI falls back to filename sorting. `DELETE /api/tracks/{id}`
   removes the folder after cancelling that track's jobs. Both resolve the folder
   leniently, so broken tracks can still be deleted.
+- **Media (#105).** `TrackDetail.media` (also `GET /api/tracks/{id}/media`) lists the
+  images, the clips, and the timeline in render order, each clip with its decode error
+  (`clips.clip_error`, cached). `POST`/`DELETE /api/tracks/{id}/clips` add and remove
+  files in `clips/`. `PUT /api/tracks/{id}/timeline` writes `timeline` (or, with `null`,
+  removes it to return to the auto mix). Every image or clip add or remove re-syncs any
+  explicit `clips`/`timeline` list (`_sync_media`), so `track.json` never names a
+  missing file.
 - **Playback only after completion.** Job summaries expose `url` only for `done`/
   `skipped` renders; publishing it mid-render let the browser latch onto a partially
   written mp4 that never recovered.
