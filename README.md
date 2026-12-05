@@ -6,7 +6,8 @@
 
 - **16:9** full-track visualizer for YouTube
 - **9:16** and **1:1** short hooks for Reels / Shorts / feed
-- Energy-reactive cuts (hold through quiet sections, cut faster on drops)
+- Section-aware cuts: a cut on every intro/build/drop/breakdown change, holding through
+  quiet parts and cutting faster on drops (`vp inspect` shows the sections)
 - Batch a whole folder of beats, deterministically
 
 Built for macOS + Homebrew ffmpeg, but the pipeline itself is plain Python + FFmpeg.
@@ -141,7 +142,7 @@ Everything is optional. Only include what differs from the defaults.
 | Key | Default | Notes |
 |---|---|---|
 | `preset` | `datahud` | `datahud` (the default look) or `vgm`. Retired names (`clean`, `punchy`, `balanced`, `auto`) fall back to `datahud` with a warning |
-| `beats_per_cut` | `8` | Base interval; energy-reactive cuts scale it |
+| `beats_per_cut` | `8` | Base interval; drops cut at half, intros and breakdowns at double |
 | `crossfade` | `0.35` | Seconds; clamped to 40% of the shortest segment |
 | `fade_in` | `0.4` | Seconds of fade from black + audio fade-in at the start; `0` = off |
 | `fade_out` | `0.8` | Seconds of fade to black + audio fade-out at the end; `0` = off. Both shrink proportionally on clips shorter than their sum |
@@ -293,7 +294,7 @@ selling beats, so BPM and key stay out of the text.
 ```bash
 vp init    <track>                     # scaffold folder, images/, track.json
 vp analyze <track> [--bpm N] [--tempo-multiplier 0.5|1|2]
-vp inspect <track>                     # print style, hook windows + scores, cuts, outputs
+vp inspect <track>                     # print style, sections, hook windows + scores, cuts, outputs
 vp render  <track> [options]           # render one track
 vp batch   <root>  [options]           # render every track folder under root
 vp ui      [options]                   # launch the local web studio (dark theme)

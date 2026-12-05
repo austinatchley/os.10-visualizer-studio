@@ -10,9 +10,8 @@ numbers, so planner tuning only fails here when it gets something wrong:
 - every drop entry gets a cut within one beat
 - average segment length stays in a sane range
 - analysis is deterministic
-
-Known gap (for #11): the intro -> verse change (drums enter) usually gets no
-cut nearby; only drops are asserted.
+- every arrangement change is a section boundary (within a beat), every true
+  drop is labelled `drop`, and the labels repeat across runs (#11)
 """
 
 from __future__ import annotations
@@ -114,3 +113,30 @@ def test_key_is_a_minor(analyzed, name):
     relative-minor tie-break on the opening chord (#82)."""
     _, _, beatmap = analyzed[name]
     assert beatmap["key"]["name"] == "A minor", f"{name}: detected {beatmap['key']}"
+
+
+@pytest.mark.parametrize("name", SPECS)
+def test_sections_match_the_arrangement(analyzed, name):
+    spec, _, beatmap = analyzed[name]
+    found = [s["start"] for s in beatmap["sections"][1:]]
+    beat = 60.0 / spec.bpm
+    for section, start, _ in spec.sections()[1:]:
+        nearest = min((abs(f - start) for f in found), default=float("inf"))
+        assert nearest <= beat, f"{name}: no section boundary near the {section} at {start:.2f}s"
+
+
+@pytest.mark.parametrize("name", SPECS)
+def test_drops_are_labelled_drop(analyzed, name):
+    _, _, beatmap = analyzed[name]
+    spec = SPECS[name]
+    for d0, d1 in _drops(spec):
+        mid = (d0 + d1) / 2
+        (label,) = [s["label"] for s in beatmap["sections"] if s["start"] <= mid < s["end"]]
+        assert label == "drop", f"{name}: the drop at {d0:.1f}s is labelled {label}"
+    first, last = beatmap["sections"][0], beatmap["sections"][-1]
+    assert (first["label"], last["label"]) == ("intro", "outro")
+
+
+def test_sections_are_stable_across_runs(analyzed):
+    _, audio, beatmap = analyzed["trap_140"]
+    assert analyze_audio(audio)["sections"] == beatmap["sections"]

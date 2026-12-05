@@ -11,7 +11,7 @@ resuming work in a fresh session.
 - **16:9** full-track visualizer (YouTube)
 - **9:16** and **1:1** 30–60 s hooks (Reels / Shorts / feed)
 
-Cuts are energy-reactive and beat-aligned; renders are deterministic and idempotent.
+Cuts follow the detected sections and are beat-aligned; renders are deterministic and idempotent.
 A post-v1 FastAPI web studio (`vp ui`, or `vp desktop` in a native window) wraps the
 same engine.
 
@@ -57,8 +57,11 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   The 48 kHz choice is the video-deliverable convention, not a quality requirement.
 - **Video.** H.264 CRF 18 (preset `faster`, #108), 30 fps, `yuv420p` with TV range (`scale=out_range=tv`),
   `+faststart`.
-- **Cuts.** Energy-reactive (sections/drops + energy-scaled interval); `overrides.cuts`
-  replaces them. Crossfade is clamped to 40% of the shortest segment.
+- **Cuts.** Section-paced (#11): `vp/sections.py` labels sections at analysis time
+  (`beatmap["sections"]`); every section start is a cut and `plan.SECTION_PACE` sets
+  the interval inside it. Changing detection bumps `ANALYSIS_VERSION`; check it on the
+  regression tracks *and* the real beats (`vp inspect` lists the sections).
+  `overrides.cuts` replaces everything. Crossfade is clamped to 40% of the shortest segment.
 - **HUD.** Pillow PNG because Homebrew ffmpeg lacks `drawtext`. Do not reintroduce
   `drawtext`/`subtitles`.
 - **Typography.** `vp/fonts.py` is the OFL face registry; `font`/`meta_font`,
@@ -148,9 +151,8 @@ posting kit (#53: thumbnails + post text beside every render), `vp publish` to
 YouTube, Shorts, and Instagram Reels (#119), studio clip management (#105), and the
 desktop app (#121: `vp desktop`, PyInstaller packaging in `packaging/`).
 
-Next, in order: render speed part 2 (#108: changes that alter pixels, so each needs
-review on real beats), clip in-points and speed ramps (#109), and section detection
-(#11).
+Then render speed part 2 (#108), clip in-points and speed ramps (#109), and section
+detection (#11). The queue is empty after #11: check GitHub for the next issue.
 
 Features stop for the user's review before merging. Test on the user's real beats as
 well as the synthetic regression tracks: copy them into the track folder layout under

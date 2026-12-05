@@ -38,6 +38,7 @@ def test_inspect_prints_plan(capsys):
     assert "16x9 (full)" in out
     assert "9x16 (hook)" in out
     assert "1x1 (hook)" in out
+    assert "sections:" in out and "cut every" in out  # #11: planner decisions explained
 
 
 def test_inspect_lists_multiple_hooks(capsys):

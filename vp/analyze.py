@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .config import ANALYSIS_VERSION
 from .music import detect_key
+from .sections import detect as detect_sections
 
 KEY_HOP = 2048
 OPENING_SECONDS = 4.0  # harmony the key tie-break listens to (see music.detect_key)
@@ -50,6 +51,27 @@ def analyze_key(y, sr: int) -> dict | None:
     start = int(np.argmax(loud)) if loud.any() else 0
     span = max(1, int(OPENING_SECONDS * sr / KEY_HOP))
     return detect_key(chroma.mean(axis=1), chroma[:, start : start + span].mean(axis=1))
+
+
+def analyze_sections(y, sr: int, beats: list[float], duration: float) -> list[dict]:
+    """Beat-synchronous timbre (MFCC), harmony (chroma) and loudness, z-scored
+    per dimension, then `sections.detect` (#11)."""
+    import librosa
+    import numpy as np
+
+    if len(beats) < 8:
+        return [{"start": 0.0, "end": round(duration, 4), "label": "verse", "energy": 1.0}]
+    hop = 512
+    mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=13, hop_length=hop)
+    chroma = librosa.feature.chroma_stft(y=y, sr=sr, hop_length=hop)
+    rms = librosa.feature.rms(y=y, hop_length=hop)
+    frames = librosa.time_to_frames(beats, sr=sr, hop_length=hop)
+    synced = librosa.util.sync(np.vstack([mfcc, chroma, np.log1p(50 * rms)]), frames)
+    synced = (synced - synced.mean(axis=1, keepdims=True)) / (
+        synced.std(axis=1, keepdims=True) + 1e-9
+    )
+    times = librosa.frames_to_time(np.arange(rms.shape[1]), sr=sr, hop_length=hop)
+    return detect_sections(synced.T, beats, duration, times, rms[0])
 
 
 def analyze_audio(audio: Path, sr: int = 22050, bpm: float | None = None) -> dict:
@@ -97,6 +119,7 @@ def analyze_audio(audio: Path, sr: int = 22050, bpm: float | None = None) -> dic
             "beat_energy": beat_energy,
             "onset_novelty": onset_novelty,
             "key": analyze_key(y, sr),
+            "sections": analyze_sections(y, sr, beats, duration),
         }
     )
 
