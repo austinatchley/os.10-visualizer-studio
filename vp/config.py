@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .fonts import FONT_CHOICES
 
-ANALYSIS_VERSION = 4  # 4: musical key (#82)
+ANALYSIS_VERSION = 5  # 4: musical key (#82); 5: sections (#11)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PRESETS_DIR = PROJECT_ROOT / "presets"

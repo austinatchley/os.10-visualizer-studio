@@ -129,7 +129,11 @@ Use `librosa` at 22050 Hz mono. Extract:
 - `duration`, `tempo` (BPM), `beats` (seconds), `downbeats` (every 4th beat)
 - per-beat `energy` (RMS interpolated at beat times, normalized 0–1)
 - bar (4-beat) and phrase (16-beat) energy aggregates, normalized
-- onset novelty per beat (for section/drop detection)
+- onset novelty per beat
+- `sections` (#11, `vp/sections.py`): Foote novelty over a beat-synchronous
+  self-similarity matrix of MFCC + chroma + loudness (8 s kernel, peaks ≥ 6 s apart),
+  then a label per section from its loudness relative to the loudest one: `intro`,
+  `verse`, `build`, `drop`, `breakdown`, `outro`. Each is `{start, end, label, energy}`.
 - musical `key` (#82): mean harmonic CQT chroma matched against Krumhansl-Kessler
   profiles picks the scale; a major key and its relative minor share one, so the
   chroma of the first ~4 s of harmony (the opening chord) breaks the tie
@@ -161,26 +165,28 @@ fixture at 140 BPM reads 92.3). Provide `overrides.bpm`, `overrides.tempo_multip
 }
 ```
 
-### 4.2 Timeline planning (energy-reactive)
+### 4.2 Timeline planning (section-paced)
 
 Boundaries tile a window: `[0, cut_1, cut_2, ..., window_end]`. Cuts are chosen from
 musical events, not a fixed interval:
 
-1. **Section boundaries** — detect where phrase energy changes by ≥ threshold (default
-   0.2) or onset novelty spikes; snap to the nearest downbeat. These are guaranteed cut
-   candidates.
-2. **Adaptive interval inside a section** — `beats_per_cut` (default 8) is the *base*
-   interval, scaled by the local bar energy:
-   - high energy (≥0.70) → `max(2, base/2)` beats (cut faster)
-   - mid energy → `base` beats
-   - low energy (≤0.35) → `base*2` beats (hold the shot)
+1. **Section boundaries** — every section start (§4.1) is a guaranteed cut, with the
+   section's label as its reason.
+2. **Pace inside a section** — `beats_per_cut` (default 8) is the *base* interval,
+   scaled by the label (`plan.SECTION_PACE`), counted from the section start:
+   - `drop`, or any section at ≥ 0.8 of peak loudness → `base/2` beats (cut faster)
+   - `verse`, `build` → `base` beats
+   - `intro`, `breakdown`, `outro` → `base*2` beats (hold the shot)
+   Pace cuts within 1 s of the next section start are dropped so the section cut wins.
+   Beatmaps without `sections` (hand-made) use the older energy planner: phrase-energy
+   jumps ≥ 0.2 plus an energy-scaled interval.
 3. **Snap + guard** — snap to downbeats when close, skip guard bands (first ~1.2 s,
    last ~1.5 s), enforce a minimum gap (default 1.0 s / 2 beats), dedupe.
 4. **Overrides** — `overrides.cuts` replaces the automatic list entirely.
 
 Fallback: if analysis fails or energy is flat, use the fixed `beats_per_cut` interval.
-Each boundary records a reason (`section`, `drop`, `energy`, `interval`) so `vp inspect`
-can explain the edit.
+Each boundary records a reason (a section label, or `pace`) and `vp inspect` lists the
+sections with their energy and pace, so it can explain the edit.
 
 Crossfade timing (validated in the prototype) — with fade length `x` and boundary `b_i`:
 
@@ -495,8 +501,10 @@ os.10-visualizer-studio/
   (`DEFAULT_STYLE`, preset name `datahud`), and `vgm` is the one variant. The earlier
   `clean`/`punchy`/`balanced` presets and `auto` are retired, and their names fall back to
   the default with a warning.
-- **D2 — Cut strategy.** Energy-reactive: hold through low-energy sections, cut faster on
-  high-energy/drops. Fixed interval is the fallback and `overrides.cuts` is the escape
+- **D2 — Cut strategy.** Section-paced (#11): cut on every detected section, hold
+  through intros and breakdowns, cut faster on drops and loud sections. No clustering
+  or learned model: labels come from loudness steps, so they're deterministic and
+  explainable. Fixed interval is the fallback and `overrides.cuts` is the escape
   hatch.
 - **D3 — Audio strip.** Resolved: deterministic scrolling Pillow strip (#15); ffmpeg
   `showwaves` is never used.
@@ -575,7 +583,7 @@ os.10-visualizer-studio/
   `.[dev,ui]` follow-up in #26).
 - **M3 — Polished (mostly shipped):** `clean`/`punchy`/`balanced` presets (#10), Pillow
   waveform (#15), grain/vignette/texture (#16), README (#13), vibe-aware presets (#19).
-  Open: advanced section/phrase detection (#11), performance (#12).
+  Section/phrase detection (#11) followed post-M5. Open: performance (#12).
 - **M4 — Expansion:** video snippets (#14) landed with M5; waveform and overlays landed early.
 - **Post-v1 — Web studio:** foundation, jobs/progress/playback/A-B, create-project, image
   editing (#38), track deletion (#39), drag-and-drop builder + reorder (#24), inline
@@ -609,6 +617,6 @@ os.10-visualizer-studio/
   render (§6).
 - **Post-M5 — Publishing (#119):** `vp publish` uploads the kit's videos to YouTube,
   Shorts, and Instagram Reels; private first, with a ledger against double posts (§6).
-- **Next, in order:** studio clip management (#105), render speed part 2 (#108; pixel-changing, needs review on real
-  beats), clip in-points and speed ramps (#109), and section detection (#11; the
-  regression tracks show the intro → verse change gets no cut).
+- **Post-M5 — Edit polish:** render speed part 2 (#108), clip in-points and speed
+  ramps (#109), and section detection (#11: every arrangement change is a cut, pace
+  follows the section label).

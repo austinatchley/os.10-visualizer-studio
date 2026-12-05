@@ -13,7 +13,7 @@ from .aspects import ASPECTS
 from .clips import playable
 from .config import STYLE_FIELDS, preset_names
 from .manifest import IMAGES_DIRNAME, discover_tracks, manifest_path, write_manifest
-from .plan import plan_timeline, select_hooks
+from .plan import plan_timeline, section_pace, select_hooks
 from .post import write_post_kit
 from .render import plan_variants, render
 from .status import is_current, render_fingerprint
@@ -209,6 +209,17 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
     if hook["mode"] == "auto":
         line += f"  count: {hook['count']}"
     print(line)
+    sections = beatmap.get("sections") or []
+    if sections and not track.overrides.get("cuts"):
+        base = int(style["beats_per_cut"])
+        print(f"  sections: {len(sections)}  (a cut at each start; pace in beats)")
+        for sec in sections:
+            print(
+                f"    {sec['start']:7.2f}  {sec['label']:<9} energy {sec['energy']:.2f}  "
+                f"cut every {section_pace(sec['label'], base, sec['energy'])}"
+            )
+    elif track.overrides.get("cuts"):
+        print("  cuts: overrides.cuts (sections ignored)")
     windows = select_hooks(beatmap, hook)
     for index, window in enumerate(windows, start=1):
         score = "" if window.score is None else f"  score {window.score:.3f}"

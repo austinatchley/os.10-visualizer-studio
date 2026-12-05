@@ -1,4 +1,8 @@
-"""Pure timeline planning: energy-reactive cuts, hook windows, crossfade timing."""
+"""Pure timeline planning: section-paced cuts, hook windows, crossfade timing.
+
+With `beatmap["sections"]` (#11, `vp/sections.py`) every section start is a cut
+and the pace inside a section follows its label (`SECTION_PACE`). Without them
+the older energy-threshold planner runs."""
 
 from __future__ import annotations
 
@@ -137,6 +141,58 @@ def _section_cuts(
     return cuts
 
 
+# Cut pace per section label, as a multiple of `beats_per_cut` (#11).
+SECTION_PACE = {
+    "intro": 2.0,
+    "verse": 1.0,
+    "build": 1.0,
+    "drop": 0.5,
+    "breakdown": 2.0,
+    "outro": 2.0,
+}
+
+
+LOUD_PACE = 0.8  # section energy at which any label cuts at drop pace
+
+
+def section_pace(label: str, base: int, energy: float = 0.0) -> int:
+    """Beats between cuts inside a section: by label, and at drop pace for any
+    section near the track's peak loudness (a beat that is loud throughout has
+    no drop, but still wants drop-speed cuts)."""
+    factor = SECTION_PACE["drop"] if energy >= LOUD_PACE else SECTION_PACE.get(label, 1.0)
+    return max(2, round(base * factor))
+
+
+def window_sections(
+    beatmap: dict, window: tuple[float, float]
+) -> list[tuple[float, float, str, float]]:
+    """The beatmap's sections that overlap `window`, clipped, window-relative:
+    (start, end, label, energy)."""
+    start, end = window
+    out = []
+    for sec in beatmap.get("sections") or []:
+        a, b = max(float(sec["start"]), start), min(float(sec["end"]), end)
+        if b > a:
+            out.append((a - start, b - start, str(sec["label"]), float(sec.get("energy", 0))))
+    return out
+
+
+def _sectioned_cuts(
+    rel_beats: list[float], sections: list[tuple[float, float, str, float]], base: int
+) -> list[tuple[float, int, str]]:
+    """A cut on every section start (priority 0, reason = its label), then cuts
+    every `section_pace` beats counted from it (priority 1, "pace")."""
+    cuts: list[tuple[float, int, str]] = []
+    for a, b, name, energy in sections:
+        if a > 0:
+            cuts.append((a, 0, name))
+        inside = [t for t in rel_beats if a - 0.05 <= t < b - 0.05]
+        step = section_pace(name, base, energy)
+        # Leave room before the next section's cut, which must win.
+        cuts += [(t, 1, "pace") for t in inside[step::step] if t <= b - 1.0]
+    return cuts
+
+
 def _adaptive_cuts(
     rel_beats: list[float], rel_energy: list[float], base: int
 ) -> list[tuple[float, str]]:
@@ -264,13 +320,20 @@ def plan_timeline(
             downbeats = _downbeats(beatmap, window, rel_beats)
             intervals = np.diff(rel_beats)
             tolerance = 0.25 * float(np.median(intervals))
-            candidates = [
-                (time, 0, reason) for time, reason in _section_cuts(rel_beats, rel_energy)
-            ]
-            candidates += [
-                (_snap(time, downbeats, tolerance), 1, reason)
-                for time, reason in _adaptive_cuts(rel_beats, rel_energy, base)
-            ]
+            sections = window_sections(beatmap, window)
+            if sections:
+                candidates = [
+                    (t if prio == 0 else _snap(t, downbeats, tolerance), prio, reason)
+                    for t, prio, reason in _sectioned_cuts(rel_beats, sections, base)
+                ]
+            else:  # a beatmap from before section detection (or a hand-made one)
+                candidates = [
+                    (time, 0, reason) for time, reason in _section_cuts(rel_beats, rel_energy)
+                ]
+                candidates += [
+                    (_snap(time, downbeats, tolerance), 1, reason)
+                    for time, reason in _adaptive_cuts(rel_beats, rel_energy, base)
+                ]
         else:
             tempo = float(beatmap.get("tempo") or 0.0)
             interval = base * 60.0 / tempo if tempo > 0 else 4.0
