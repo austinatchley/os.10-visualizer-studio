@@ -161,6 +161,28 @@ def missing_ffmpeg_html() -> str:
     return MISSING_FFMPEG_HTML.format(install=install, searched=searched)
 
 
+# --- Webview quirks --------------------------------------------------------------
+
+
+def is_wsl() -> bool:
+    if sys.platform != "linux":
+        return False
+    if os.environ.get("WSL_DISTRO_NAME"):
+        return True
+    try:
+        return "microsoft" in Path("/proc/version").read_text().lower()
+    except OSError:
+        return False
+
+
+def webview_env(env: dict[str, str] | None = None) -> None:
+    """Under WSLg, Qt WebEngine's GPU compositing can't import dma-bufs and
+    paints a black window; software compositing works. Respect a user's own flags."""
+    env = os.environ if env is None else env
+    if is_wsl() and "QTWEBENGINE_CHROMIUM_FLAGS" not in env:
+        env["QTWEBENGINE_CHROMIUM_FLAGS"] = "--disable-gpu"
+
+
 # --- Reveal in Finder/Explorer -----------------------------------------------------
 
 
@@ -459,6 +481,7 @@ def run(args: argparse.Namespace) -> int:
         hint = "the desktop app needs optional deps: pip install -e '.[desktop]'"
         raise ValueError(hint) from exc
 
+    webview_env()
     storage = config_dir() / "webview"
     if ensure_ffmpeg() is None:
         webview.create_window(APP_NAME, html=missing_ffmpeg_html(), width=720, height=480)

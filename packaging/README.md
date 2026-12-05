@@ -30,7 +30,10 @@ dist/os.10.vs.app/Contents/MacOS/os.10.vs --smoke --smoke-track d_short \
 and a square export (an 8 s track is enough to start the frozen worker pool), closes
 the window, and exits non-zero if anything failed or a render did not stop. On Linux
 the same spec builds `dist/os.10.vs/os.10.vs`; it needs WebKitGTK (`python3-gi`,
-`gir1.2-webkit2-4.1`) or `pip install "pywebview[qt]"`.
+`gir1.2-webkit2-4.1`) or `pip install "pywebview[qt]"`. Under WSL the app sets
+`QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu` (unless you set it yourself): WSLg's GPU
+compositing paints Qt WebEngine black. pip's Qt WebEngine can't play H.264, so the
+preview videos stay black in the Qt fallback; macOS and Windows play them natively.
 
 ## ffmpeg: found, not bundled
 

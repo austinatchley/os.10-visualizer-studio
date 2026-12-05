@@ -102,6 +102,23 @@ def test_missing_ffmpeg_page_says_how_to_install():
     assert "needs ffmpeg" in html and "<code>" in html
 
 
+# --- webview quirks ---------------------------------------------------------------
+
+
+def test_wsl_turns_off_qt_gpu_compositing(monkeypatch):
+    monkeypatch.setattr(desktop, "is_wsl", lambda: True)
+    env: dict[str, str] = {}
+    desktop.webview_env(env)
+    assert env == {"QTWEBENGINE_CHROMIUM_FLAGS": "--disable-gpu"}
+    own = {"QTWEBENGINE_CHROMIUM_FLAGS": "--foo"}
+    desktop.webview_env(own)
+    assert own == {"QTWEBENGINE_CHROMIUM_FLAGS": "--foo"}
+    monkeypatch.setattr(desktop, "is_wsl", lambda: False)
+    native: dict[str, str] = {}
+    desktop.webview_env(native)
+    assert native == {}
+
+
 # --- reveal ------------------------------------------------------------------------
 
 
