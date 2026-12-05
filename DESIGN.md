@@ -330,6 +330,8 @@ vp render  <track> [options]           # render one track
 vp batch   <root>  [options]           # render every track folder under root
 vp init    <track>                     # scaffold track.json / images/
 vp ui      [--host H] [--port P] [--tracks DIR] [--out DIR] [--textures DIR] [--no-browser]
+vp auth    youtube|instagram           # one-time sign-in for publishing (#119)
+vp publish <track> [--to youtube,shorts,instagram] [--public] [--dry-run] [--force] [--out DIR]
 ```
 
 Common flags: `--aspect`, `--out`, `--handle`, `--hook`, `--bpm`, `--tempo-multiplier`,
@@ -408,6 +410,15 @@ the loudest beat that sits clear of the crossfades and the start/end fades (a
 `fill`-ed `post` template supplies the text; see README "Post"). Thumbnails are
 regenerated only when the video is newer; the text files are rewritten only when they
 change.
+
+`vp publish` (#119, `vp/publish.py`) reads the kit and uploads the 16:9 video to
+YouTube, and hook 1 of the 9:16 video as a Short and as an Instagram Reel. It is private
+first: YouTube uploads are `private` and Instagram is skipped without `--public`.
+`<id>_published.json` records each post with the render's sidecar fingerprint, so
+a rerun posts nothing twice. YouTube is the Data API v3 (loopback OAuth with PKCE,
+resumable upload, `thumbnails.set`). Instagram uses the Facebook Login setup, the
+only one that takes a local file: resumable REELS container, upload to rupload,
+poll for `FINISHED`, then `media_publish`. Credentials live in `~/.config/vp/`.
 
 Slug = lowercased title with non-alphanumerics collapsed to `-`. Override the root with
 `--out`. `--debug` copies the beatmap and chosen hook window next to the outputs.
@@ -578,6 +589,8 @@ visualizer-pipeline/
 - **Post-M5 — Posting kit (#53):** a thumbnail per video plus `<id>_post.txt`/`.json`
   (title, description, hashtags from the metadata and `post` templates) beside every
   render (§6).
+- **Post-M5 — Publishing (#119):** `vp publish` uploads the kit's videos to YouTube,
+  Shorts, and Instagram Reels; private first, with a ledger against double posts (§6).
 - **Next, in order:** studio clip management (#105), render speed part 2 (#108; pixel-changing, needs review on real
   beats), clip in-points and speed ramps (#109), and section detection (#11; the
   regression tracks show the intro → verse change gets no cut).
