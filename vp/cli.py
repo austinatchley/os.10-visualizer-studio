@@ -441,6 +441,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--no-browser", action="store_true")
     p_ui.set_defaults(func=_cmd_ui)
 
+    p_desktop = sub.add_parser(
+        "desktop", help="open os.10.vs in its own window (optional [desktop] extra)"
+    )
+    from . import desktop
+
+    desktop.add_arguments(p_desktop)
+    p_desktop.set_defaults(func=desktop.run)
+
     p_publish = sub.add_parser(
         "publish", help="upload a rendered track to YouTube / Shorts / Instagram"
     )

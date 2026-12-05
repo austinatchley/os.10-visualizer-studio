@@ -39,6 +39,7 @@ vp inspect tracks/foo                 # cuts, hook window, style, output paths
 vp render  tracks/foo [--aspect all]  # render variants
 vp batch   tracks --jobs 2            # render every track folder
 vp ui --tracks tracks                 # local web studio (optional [ui] extra)
+vp desktop                            # studio in a native window (optional [desktop] extra)
 vp publish tracks/foo --dry-run       # upload to YouTube/Shorts/IG (optional [publish] extra)
 ```
 
@@ -73,6 +74,8 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 | `vp/creds.py` | Publishing credentials in `~/.config/vp/` (mode 600) |
 | `vp/status.py` | Render fingerprints + `.vp.json` sidecars for idempotency (CLI + UI) |
 | `vp/cli.py` | `analyze`, `inspect`, `render`, `batch`, `init`, `ui` |
+| `vp/desktop.py` | `vp desktop` (#121): settings, ffmpeg lookup, server thread + swappable app, pywebview window, `DesktopApi` (folder pickers, reveal), `--smoke` |
+| `packaging/` | PyInstaller entry + spec for the desktop app (`os.10.vs.app`); build, ffmpeg, and signing notes in its README |
 | `vp/ui/` | FastAPI server + static studio (track picker, media/timeline editor, style editor, export jobs, Post panel) |
 | `vp/ui/types/` | Dev-only `tsc` types: generated `openapi.json` + `api.d.ts`, hand-written `studio.d.ts` (aliases + client state) |
 | `scripts/gen_api_types.py` | Regenerates `vp/ui/types/openapi.json` and `api.d.ts` from the Pydantic models |
@@ -83,7 +86,7 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
 | `scripts/make_fixtures.py` | Deterministic synthetic tracks for tests |
 | `scripts/make_regression_tracks.py` | Arranged genre-shaped beats with known BPMs + sections; `tests/test_regression_audio.py` synthesizes them on the fly |
 | `scripts/make_textures.py` | Deterministic starter texture generator |
-| `scripts/screenshot_ui.mjs` | Playwright: runs `vp ui`, waits for a track's preview, saves PR screenshots |
+| `scripts/screenshot_ui.mjs` | Playwright: runs `vp ui`, waits for a track's preview, saves PR screenshots (`--desktop` stubs the desktop bridge) |
 | `scripts/publish_screenshots.sh` | Pushes screenshots to the orphan `pr-screenshots` branch, prints PR Markdown |
 
 ## Invariants and quirks
@@ -173,6 +176,12 @@ flag per style key (`--font anton`, `--title-font PATH`, `--spectrum`, ...; see
   The studio edits clips and `timeline` through `vp/ui/server.py` (#105); any route
   that adds or removes media must call `_sync_media` so `track.json` never names a
   missing file.
+- **Desktop app.** `vp desktop` must not fork the studio: no server or frontend
+  behavior may depend on running in the app. Desktop-only controls carry
+  `.desktop-only` and appear only once `window.pywebview.api` exists; the bridge is
+  `DesktopApi` in `vp/desktop.py`. Anything that adds a module loaded by name, or a data
+  file, must also go in `packaging/os10vs.spec`. The `Desktop app` workflow builds and
+  smoke-tests the macOS bundle.
 - **Determinism.** No random effects without a fixed seed (grain uses one).
 
 ## Current work and next steps

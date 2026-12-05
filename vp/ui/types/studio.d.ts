@@ -48,15 +48,43 @@ interface JobRow {
   fill: HTMLElement;
   err: HTMLElement;
   cancel: HTMLButtonElement;
+  reveal: HTMLButtonElement;
   cancelling: boolean;
   video: HTMLVideoElement;
   url: string | null;
   lastStatus: JobStatus | null;
 }
 
+// --- Desktop bridge (#121) ------------------------------------------------------
+
+/** Every DesktopApi call resolves to this; failures carry `error`, never throw. */
+interface DesktopResult {
+  ok: boolean;
+  error?: string;
+  cancelled?: boolean;
+  changed?: boolean;
+  tracks?: string;
+  out?: string;
+  path?: string;
+}
+
+/** `vp/desktop.py` DesktopApi, injected by pywebview as `window.pywebview.api`. */
+interface DesktopApi {
+  folders(): Promise<DesktopResult>;
+  choose_folder(kind: "tracks" | "out"): Promise<DesktopResult>;
+  reveal(target: string): Promise<DesktopResult>;
+}
+
+interface Window {
+  /** Only set inside the desktop app; a browser never has it. */
+  pywebview?: { api: DesktopApi };
+}
+
 interface StudioState {
   /** Loaded by init() before anything reads it. */
   boot: BootData;
+  /** The desktop bridge, once pywebview is ready; null in a browser. */
+  desktop: DesktopApi | null;
   tracks: TrackListEntry[];
   current: TrackDetail | null;
   model: Style;

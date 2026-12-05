@@ -11,6 +11,10 @@
     <h1>os.10<span class="brand-dot">.vs</span> <span class="brand-sub">visualizer studio</span></h1>
     <div class="topbar-right">
       <span id="status" class="status"></span>
+      <div id="desktop-folders" class="desktop-folders hidden">
+        <button id="folder-tracks" class="btn small" title="Choose the tracks folder">Tracks: <span class="folder-name"></span></button>
+        <button id="folder-out" class="btn small" title="Choose the output folder">Output: <span class="folder-name"></span></button>
+      </div>
     </div>
   </header>
 
@@ -73,6 +77,7 @@
         <div class="post-head">
           <h3>Post</h3>
           <span class="dim">Written beside every export as <code>&lt;id&gt;_post.txt</code></span>
+          <button id="reveal-track" class="btn small desktop-only hidden">Show files</button>
         </div>
         <div class="post-bar">
           <div class="post-edit">
@@ -106,7 +111,8 @@
 
       <section id="empty" class="hidden empty">
         <p>No tracks found.</p>
-        <p class="dim">Point <code>vp ui</code> at a root containing track folders (audio + images each), e.g. <code>vp ui --tracks tracks</code>.</p>
+        <p class="dim browser-only">Point <code>vp ui</code> at a root containing track folders (audio + images each), e.g. <code>vp ui --tracks tracks</code>.</p>
+        <p class="dim desktop-only hidden">Start a <span class="link" id="empty-new">new project</span>, or <span class="link" id="empty-choose">choose a folder</span> that holds track folders (audio + images each).</p>
       </section>
     </main>
   </div>
