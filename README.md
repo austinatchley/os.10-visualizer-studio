@@ -239,8 +239,8 @@ the edit opening on a still: three images and two clips play
 `01 a 02 b 03`, then repeat. Cuts are planned exactly as for stills; clips only change
 what a segment shows.
 
-- Each clip starts from its first frame at its segment, loops if it is shorter than the
-  segment, and is cut at the segment end. It is cover-cropped to each aspect and
+- Each clip starts from its first frame (or its in-point) at its segment, loops if it is
+  shorter than the segment, and is cut at the segment end. It is cover-cropped to each aspect and
   conformed to the output fps, and it gets the same beat punch and color treatment as a
   still. Clip audio is ignored.
 - `"clips": ["broll/a.mp4"]` in `track.json` replaces the `clips/` scan (`[]` turns clips
@@ -248,6 +248,22 @@ what a segment shows.
 - `"timeline": ["images/01.jpg", "clips/a.mp4", "clips/a.mp4", "images/02.jpg"]` sets
   the exact order instead of the auto mix. Segments cycle through it, and entries may
   repeat.
+- `"clip_options"` sets an in-point and a speed per clip (#109), keyed by the clip's
+  path:
+
+  ```json
+  "clip_options": {
+    "clips/a.mp4": {"start": 2.5},
+    "clips/b.mov": {"start": 1, "speed": 0.5, "ramp_to": 2}
+  }
+  ```
+
+  `start` skips that many seconds of the file (dead air at the top). `speed` plays it
+  slower or faster (0.25–4). `ramp_to` changes the speed linearly across each
+  segment the clip plays in, ending at that speed, so `0.5` → `2` speeds up into the
+  next cut, which lands on a hit. A looping clip restarts from the top of the file,
+  not from `start`. It works with the auto mix and with `timeline`; deleting a clip in
+  the studio removes its entry.
 - A clip ffmpeg cannot decode is skipped with a warning and the images take its
   segments; `vp inspect` shows the timeline that will actually render, and the studio
   flags the clip. At least one image

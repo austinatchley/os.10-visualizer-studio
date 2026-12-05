@@ -204,8 +204,8 @@ def _media_rels(folder: Path, manifest: dict) -> tuple[list[str], list[str]]:
 
 
 def _sync_media(folder: Path) -> None:
-    """Keep the manifest's explicit `clips` and `timeline` lists valid after
-    files are added or removed (#105): drop entries whose file is gone, and
+    """Keep the manifest's explicit `clips`, `timeline` and `clip_options` valid
+    after files are added or removed (#105): drop entries whose file is gone, and
     append new files at the end. A timeline that empties out is removed, which
     returns the track to the auto mix."""
     manifest = read_manifest(folder)
@@ -223,6 +223,13 @@ def _sync_media(folder: Path) -> None:
             manifest["timeline"] = timeline
         else:
             manifest.pop("timeline")
+    if isinstance(manifest.get("clip_options"), dict):
+        # In-points and speeds (#109) follow their clip out of the track.
+        options = {k: v for k, v in manifest["clip_options"].items() if (folder / k).is_file()}
+        if options:
+            manifest["clip_options"] = options
+        else:
+            manifest.pop("clip_options")
     if manifest != before:
         write_manifest(folder, manifest)
 

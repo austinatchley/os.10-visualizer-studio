@@ -52,7 +52,9 @@ Rules:
 - Clips: video files in `clips/` (or the manifest `clips` list), sorted by filename;
   optional. The auto mix spreads them evenly between the images (`track.mix_media`);
   a manifest `timeline` list of image/clip paths sets the order explicitly. At least one
-  image is still required: it is the fallback for clips that fail to decode.
+  image is still required: it is the fallback for clips that fail to decode. A manifest
+  `clip_options` map (#109) gives a clip an in-point (`start`), a constant `speed`, or
+  a linear ramp to `ramp_to` across its segment.
 - Title: `track.json.title` → `title.txt` → cleaned folder name.
 - Image originals are never modified. Cropping/scaling happens at render time so the
   same source works for every aspect.
@@ -505,8 +507,10 @@ os.10-visualizer-studio/
   cover-crop/zoompan (`d=1`, one output frame per input frame) and color chain as a
   still, and is cut with `trim`. Clips that fail a first-frame decode probe
   (`vp/clips.py`) drop out of the timeline with a warning, and stills take their
-  segments. Image-only tracks produce identical graphs and fingerprints. Deferred: speed
-  ramps, choosing a clip's in-point, and clip management in the studio.
+  segments. Image-only tracks produce identical graphs and fingerprints. Studio clip
+  management followed in #105. In-points and speed ramps followed in #109
+  (`clip_options`): per clip rather than per timeline entry, so they work with the auto
+  mix and the studio's timeline stays a list of paths.
 - **D5 — Text.** Title + artist + handle; bundled OFL faces with `font`/`meta_font`,
   `text_case`, `tracking`, and `line_spacing`. `title_font` remains a path override.
 - **D6 — Naming.** `<id>_16x9.mp4`, `<id>_9x16_hook.mp4`, `<id>_1x1_hook.mp4`

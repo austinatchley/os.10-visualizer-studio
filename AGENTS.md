@@ -114,7 +114,10 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   `inspect` call `clips.playable(track)` first so undecodable clips drop out. A clip
   segment is `fps` → the still chain with `zoompan d=1` → `trim`; keep both kinds on
   one chain so punch/color stay identical. Image-only tracks must keep identical graphs
-  and fingerprints (`timeline` enters the fingerprint only when set).
+  and fingerprints (`timeline` enters the fingerprint only when set). In-points and
+  speeds (#109) are `Track.clip_options` (by clip path): `-ss` and `-t` in source
+  seconds on the input, then a `setpts` retime before `fps`. They enter the fingerprint
+  only when set, and a clip without options must keep its old graph.
 - **Publishing.** Private first: never make a post public without `--public`. Every
   post goes in `<id>_published.json` right after it succeeds, keyed by the render's
   fingerprint, so reruns can't double-post. Tests use `httpx.MockTransport` and never touch
