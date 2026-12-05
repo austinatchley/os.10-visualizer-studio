@@ -1,6 +1,6 @@
 # os.10.vs
 
-[![CI](https://github.com/austinatchley/visualizer-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/austinatchley/visualizer-pipeline/actions/workflows/ci.yml)
+[![CI](https://github.com/austinatchley/os.10-visualizer-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/austinatchley/os.10-visualizer-studio/actions/workflows/ci.yml)
 
 **Visualizer studio by os.10.** Turn a beat plus a few stills into beat-synced visualizers from the command line:
 
@@ -571,7 +571,7 @@ uploads them to YouTube, Shorts, and Instagram Reels (#119). CI installs
 `.[dev,ui]`, generates fixtures, and runs the full suite.
 
 Open work is tracked in
-[issues](https://github.com/austinatchley/visualizer-pipeline/issues):
+[issues](https://github.com/austinatchley/os.10-visualizer-studio/issues):
 
 - #105 studio clip management
 - #108 render speed, part 2

@@ -429,7 +429,7 @@ Slug = lowercased title with non-alphanumerics collapsed to `-`. Override the ro
 ## 7. Repo layout (target)
 
 ```
-visualizer-pipeline/
+os.10-visualizer-studio/
   pyproject.toml
   README.md
   DESIGN.md
