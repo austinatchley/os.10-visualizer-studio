@@ -17,7 +17,7 @@ pyinstaller --noconfirm packaging/os10vs.spec
 open dist/os.10.vs.app
 ```
 
-Smoke-test a build without clicking anything (CI does this on `macos-14`, see
+Smoke-test a build without clicking anything (CI does this on `macos-latest`, see
 `.github/workflows/desktop.yml`):
 
 ```bash

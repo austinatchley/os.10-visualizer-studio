@@ -1,6 +1,6 @@
 name: Desktop app
 
-# Builds the macOS app bundle (#121) and smoke-tests it: launch, /api/boot,
+# Builds the macOS app bundle (#121) on the latest macOS runner and smoke-tests it: launch, /api/boot,
 # a preview and a square export (which runs the frozen worker pool), quit, and
 # no ffmpeg left behind. Runs on PRs that touch the app or its packaging, on
 # main, and on demand; the unit tests for vp/desktop.py run in CI's test job.
@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   macos-app:
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
