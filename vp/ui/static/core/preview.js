@@ -1,6 +1,6 @@
 // @ts-check
 // Style editing and the three-aspect preview: autosave, reset, debounced renders.
-import { api, trackUrl } from "./api.js";
+import { ApiError, api, trackUrl } from "./api.js";
 import { store } from "./store.js";
 import { fail, setBusy, setStatus, toast } from "./ui.js";
 
@@ -17,10 +17,14 @@ export function schedulePreview() {
   previewId = setTimeout(preview, 400);
 }
 
+let previewSeq = 0;
 /** Render a short preview of every aspect; <vs-preview-panel> plays them. */
 export async function preview() {
   const track = store.current;
   if (!track) return;
+  const seq = ++previewSeq;
+  // A newer preview, or another track, supersedes this one's answer (#133).
+  const stale = () => seq !== previewSeq || store.current !== track;
   setBusy(true, "rendering…");
   try {
     /** @type {PreviewResult} */
@@ -28,15 +32,18 @@ export async function preview() {
       method: "POST",
       body: JSON.stringify({ aspects: Object.keys(store.boot.aspects), style: store.model }),
     });
+    if (stale()) return;
     const stamp = Date.now();
     /** @type {Record<string, string>} */
     const previews = {};
     for (const [key, url] of Object.entries(res.urls || {})) previews[key] = `${url}?t=${stamp}`;
     store.set({ previews });
   } catch (err) {
+    // 409: media was removed mid-render; the preview that change scheduled replaces it.
+    if (stale() || (err instanceof ApiError && err.status === 409)) return;
     fail(err);
   } finally {
-    setBusy(false);
+    if (seq === previewSeq) setBusy(false); // a newer preview is still rendering
   }
 }
 
