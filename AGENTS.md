@@ -97,6 +97,9 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   one transition is visible. `progress=`/`cancel=` support the UI job runner.
   The studio has two render lanes (`_export_lock`, `_preview_lock`): exports run one at a
   time, previews run one at a time, and a preview never waits behind an export.
+  A preview reads the track only once it holds `_preview_lock` (it renders the media
+  as it is then), and one whose media is removed mid-render answers 409, which the
+  studio drops quietly: the removal schedules a fresh preview (#133).
 - **Studio frontend.** Lit components (#29), plain JS served as-is (no build step),
   type-checked with `// @ts-check` + `tsconfig.json` (`strict`). `app.js` only boots;
   `components/` are `vs-*` elements, and `core/` holds the store and the actions (the

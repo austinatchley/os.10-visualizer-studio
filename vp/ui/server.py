@@ -59,7 +59,7 @@ from ..post import (
 from ..render import RenderCancelled, plan_variants, render, window_for
 from ..status import is_current, render_fingerprint, sidecar_path
 from ..textures import resolve_texture, texture_library
-from ..track import load_track, media_kind, slugify
+from ..track import Track, load_track, media_kind, slugify
 from .models import (
     BootData,
     CreatedTrack,
@@ -272,6 +272,12 @@ class Job:
 
 
 PREVIEW_JOB_KEEP = 8
+
+
+def _media_vanished(track: Track) -> bool:
+    """True when a file the track was read with is gone: media removed (or the
+    track deleted) while a render read it (#133)."""
+    return any(not p.is_file() for p in [track.audio, *track.images, *track.media])
 
 
 def _preview_job_path(out: Path, track_id: str, aspect: str, fingerprint: str) -> Path:
@@ -800,28 +806,40 @@ def create_app(
         unknown = [key for key in requested if key not in ASPECTS]
         if unknown:
             raise HTTPException(status_code=400, detail=f"unknown aspect: {unknown[0]}")
-        track = _find_track(root, track_id)
+        _find_track(root, track_id)  # 404 fast if unknown
         try:
-            track.style = resolve_style(payload.style)
+            style = resolve_style(payload.style)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
-        _check_texture(track.style)
+        _check_texture(style)
 
-        beatmap = load_beatmap(track)
         urls: dict[str, str] = {}
         with _preview_lock:
+            # Read the track only once this preview's turn comes, so it renders the
+            # media as it is now, not as it was when it queued (#133).
+            track = _find_track(root, track_id)
+            track.style = style
+            beatmap = load_beatmap(track)
             for key in requested:
                 aspect = ASPECTS[key]
                 dest = out / "preview" / f"{track.id}_{key}.mp4"
-                render(
-                    track,
-                    aspect,
-                    beatmap,
-                    dest,
-                    window=window_for(track, beatmap, aspect),
-                    preview=True,
-                    textures_dir=app.state.textures,
-                )
+                try:
+                    render(
+                        track,
+                        aspect,
+                        beatmap,
+                        dest,
+                        window=window_for(track, beatmap, aspect),
+                        preview=True,
+                        textures_dir=app.state.textures,
+                    )
+                except Exception:
+                    if _media_vanished(track):
+                        raise HTTPException(
+                            status_code=409,
+                            detail="the media changed during this preview",
+                        ) from None
+                    raise
                 urls[key] = f"/api/files/preview/{dest.name}"
         return {"urls": urls, "url": urls[requested[0]]}
 

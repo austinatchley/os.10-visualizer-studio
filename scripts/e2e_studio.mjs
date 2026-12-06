@@ -37,22 +37,18 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // A preview whose media was removed mid-render answers 409 and is dropped (#133).
+  const stalePreview = (m) => m.text().includes("409") && m.location().url.endsWith("/preview");
+  page.on("console", (m) => m.type() === "error" && !stalePreview(m) && errors.push(m.text()));
+  await page.addInitScript(() => {
+    const seen = (window.__errorToasts = []);
+    new MutationObserver(() => {
+      const t = document.getElementById("toast");
+      if (t?.classList.contains("error") && seen.at(-1) !== t.textContent) seen.push(t.textContent);
+    }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
   page.on("dialog", (d) => d.accept());
   page.on("response", (r) => r.status() >= 400 && console.log(`HTTP ${r.status()} ${r.request().method()} ${r.url()}`));
-  // The busy marker can drop while a second, overlapping preview still runs, so
-  // `quiet` waits for the network instead: no /api request in flight for 1 s.
-  let inflight = 0;
-  page.on("request", (r) => r.url().includes("/api/") && !r.url().includes("/api/jobs") && inflight++);
-  for (const ev of ["requestfinished", "requestfailed"]) {
-    page.on(ev, (r) => r.url().includes("/api/") && !r.url().includes("/api/jobs") && inflight--);
-  }
-  const quiet = async () => {
-    for (let calm = 0; calm < 10; ) {
-      await sleep(100);
-      calm = inflight > 0 ? 0 : calm + 1;
-    }
-  };
   const idle = async () => { await sleep(500); await page.waitForFunction(() => !document.querySelector("#status")?.classList.contains("busy"), null, { timeout: 120000 }); };
   await page.goto(url);
   await idle();
@@ -121,14 +117,12 @@ try {
   check((await cards()) === n0 + 1, "image added");
   const names = async () => page.$$eval("#image-grid .image-card", (cs) => cs.map((c) => c.dataset.name));
   const before = await names();
+  const rendering = page.waitForRequest((r) => r.url().endsWith("/preview"));
   await page.locator("#image-grid .image-card").last().dragTo(page.locator("#image-grid .image-card").first());
-  await idle();
+  await rendering;
   const after = await names();
   check(after[0] === before[before.length - 1], `reorder by drag (${before.join(",")} -> ${after.join(",")})`);
-  // Let the reorder's debounced preview finish first: deleting a file a running
-  // preview reads fails that preview (server race, #133).
-  await sleep(600); // past the 400 ms preview debounce
-  await quiet();
+  // Remove the image while the reorder's preview renders it (#133): no error.
   await page.locator(`#image-grid .image-card[data-name="${after[0]}"] .image-remove`).click();
   await idle();
   check((await cards()) === n0, "image removed");
@@ -175,6 +169,8 @@ try {
   check((await page.locator("#track-list li.active").count()) === 1, "another track opened");
 
   check(errors.length === 0, `no page errors ${errors.join(" | ")}`);
+  const toasts = await page.evaluate(() => window.__errorToasts);
+  check(toasts.length === 0, `no error toasts ${toasts.join(" | ")}`);
   await browser.close();
 } catch (e) {
   console.log("FAIL exception", e.message.split("\n")[0]);

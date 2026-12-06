@@ -20,9 +20,21 @@ export async function api(path, opts = {}) {
     try {
       detail = (await res.json()).detail || detail;
     } catch (_) { /* not json */ }
-    throw new Error(detail);
+    throw new ApiError(detail, res.status);
   }
   return res.json();
+}
+
+/** A studio API route answered with an error status. */
+export class ApiError extends Error {
+  /**
+   * @param {string} message
+   * @param {number} status
+   */
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
 }
 
 /**

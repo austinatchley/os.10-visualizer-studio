@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import threading
 import time
 import wave
 from pathlib import Path
@@ -300,6 +301,65 @@ def test_preview_renders_all_aspects(client):
     for url in urls.values():
         dest = Path(client.app.state.out) / url.removeprefix("/api/files/")
         assert dest.exists()
+
+
+def test_queued_preview_renders_current_media(client, monkeypatch):
+    """A preview waiting behind another reads the track when its turn comes, so
+    an image removed meanwhile is not an input (#133)."""
+    import vp.ui.server as server
+
+    seen: list[list[str]] = []
+
+    def fake_render(track, aspect, beatmap, dest, **kwargs):
+        seen.append([p.name for p in track.media])
+        return dest
+
+    monkeypatch.setattr(server, "render", fake_render)
+    body = {"aspects": ["vertical"], "style": {"preset": "datahud"}}
+    result: dict = {}
+    _preview_lock.acquire()
+    try:
+        worker = threading.Thread(
+            target=lambda: result.update(
+                res=client.post("/api/tracks/demo_track/preview", json=body)
+            )
+        )
+        worker.start()
+        res = client.request("DELETE", "/api/tracks/demo_track/images", json={"names": ["01.jpg"]})
+        assert res.status_code == 200
+    finally:
+        _preview_lock.release()
+    worker.join(timeout=30)
+    assert result["res"].status_code == 200, result["res"].text
+    assert seen == [["02.jpg"]]
+
+
+def test_preview_whose_media_vanishes_is_stale(client, monkeypatch):
+    """Media removed while a preview renders fails it with 409 (stale), not 500;
+    the preview the removal schedules replaces it (#133)."""
+    import vp.ui.server as server
+
+    def fake_render(track, aspect, beatmap, dest, **kwargs):
+        track.images[0].unlink()
+        raise RuntimeError("ffmpeg failed in the footage stage (exit 1)")
+
+    monkeypatch.setattr(server, "render", fake_render)
+    body = {"aspects": ["vertical"], "style": {"preset": "datahud"}}
+    res = client.post("/api/tracks/demo_track/preview", json=body)
+    assert res.status_code == 409
+    assert "media changed" in res.json()["detail"]
+
+
+def test_preview_failure_with_media_intact_still_raises(client, monkeypatch):
+    import vp.ui.server as server
+
+    def fake_render(track, aspect, beatmap, dest, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(server, "render", fake_render)
+    body = {"aspects": ["vertical"], "style": {"preset": "datahud"}}
+    with pytest.raises(RuntimeError, match="boom"):
+        client.post("/api/tracks/demo_track/preview", json=body)
 
 
 def test_preview_rejects_unknown_aspect_in_list(client):
