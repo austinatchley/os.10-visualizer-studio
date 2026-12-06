@@ -36,7 +36,7 @@ vp = "vp.cli:main"
 include = ["vp*"]
 
 [tool.setuptools.package-data]
-"vp.ui" = ["static/*"]
+"vp.ui" = ["static/*", "static/*/*"]
 "vp" = ["assets/fonts/*", "assets/fonts/licenses/*"]
 [tool.ruff]
 line-length = 100

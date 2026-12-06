@@ -1,5 +1,5 @@
 {
-  // Type-check the studio frontend (vp/ui/static/*.js) via JSDoc; nothing is emitted.
+  // Type-check the studio frontend (vp/ui/static/**/*.js) via JSDoc; nothing is emitted.
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -13,5 +13,7 @@
     "types": [],
     "skipLibCheck": true
   },
-  "include": ["vp/ui/static/**/*.js", "vp/ui/types/**/*.d.ts"]
+  "include": ["vp/ui/static/**/*.js", "vp/ui/types/**/*.d.ts"],
+  // The vendored bundle is typed by vendor/lit.d.ts, not checked itself.
+  "exclude": ["vp/ui/static/vendor/*.js"]
 }

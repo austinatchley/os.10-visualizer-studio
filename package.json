@@ -7,6 +7,8 @@
     "gen:api": "openapi-typescript vp/ui/types/openapi.json -o vp/ui/types/api.d.ts"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
+    "lit": "3.3.3",
     "openapi-typescript": "7.13.0",
     "playwright": "1.63.0",
     "typescript": "5.9.3"

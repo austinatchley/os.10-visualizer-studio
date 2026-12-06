@@ -1,0 +1,150 @@
+// @ts-check
+// Style controls, generated from the server's STYLE_FIELDS spec and laid out by
+// the studio layout (#113): core sections, then a collapsed Advanced block.
+// Keys the layout leaves out are CLI / track.json only.
+import { html, nothing } from "../vendor/lit.js";
+import { defaultPreset, resetStyle, setStyleValue } from "../core/preview.js";
+import { StudioElement, store } from "../core/store.js";
+
+/** @param {StyleValue} v */
+const show = (v) => (v === null || v === undefined || v === "" ? "null" : String(v));
+
+export class StylePanel extends StudioElement {
+  constructor() {
+    super();
+    /** Whether the Advanced block is open; kept across re-renders. */
+    this._advancedOpen = false;
+    /** @type {Style | null} the model the slider ranges were sized for */
+    this._sizedFor = null;
+    /** @type {Record<string, number>} open-ended int slider maxima */
+    this._maxima = {};
+    /** @type {Set<string>} text-like keys edited since the model loaded */
+    this._touched = new Set();
+    /** @type {Style} the model as loaded: text inputs bind this, not the edits */
+    this._loaded = {};
+  }
+
+  /**
+   * @param {string} key
+   * @param {StyleValue} value
+   */
+  _set(key, value) {
+    this._touched.add(key);
+    setStyleValue(key, value);
+  }
+
+  /**
+   * An int slider without a spec max gets room to grow from the value it
+   * opened with (fixed until the model is replaced, so it doesn't jump).
+   * @param {string} key
+   * @param {StyleFieldSpec} spec
+   * @param {StyleValue} value
+   */
+  _max(key, spec, value) {
+    if (spec.max != null) return spec.max;
+    if (spec.type !== "int") return 1;
+    this._maxima[key] ??= Math.max(16, Math.ceil((Number(value) || 0) * 2));
+    return this._maxima[key];
+  }
+
+  /**
+   * One control for a style key; the spec's help text is its tooltip. Sliders
+   * show their value in the header; dropdowns don't (the select shows it).
+   * @param {string} key
+   * @param {string} label
+   */
+  _control(key, label) {
+    const spec = store.boot.fields[key];
+    const value = store.model[key];
+    /** @param {unknown} body */
+    const card = (body) => html`<div class="control" title=${spec.help} data-key=${key}>${body}</div>`;
+    /** @param {string} out */
+    const head = (out) => html`<header><label>${label}</label><output>${out}</output></header>`;
+    /** @param {(el: HTMLInputElement & HTMLSelectElement) => StyleValue} read */
+    const on = (read) => (/** @type {Event} */ e) =>
+      this._set(key, read(/** @type {HTMLInputElement & HTMLSelectElement} */ (e.target)));
+
+    switch (spec.type) {
+      case "bool":
+        return card(html`<div class="row"><label>${label}</label><input type="checkbox" .checked=${!!value} @change=${on((el) => el.checked)}></div>`);
+      case "int":
+      case "float": {
+        const int = spec.type === "int";
+        const min = spec.min ?? 0;
+        const step = spec.step ?? (int ? 1 : 0.01);
+        const v = value ?? min;
+        return card(html`${head(String(v))}<div class="slider-group"><input type="range" min=${min} max=${this._max(key, spec, value)} step=${step} .value=${String(v)}
+          @input=${on((el) => (int ? parseInt(el.value, 10) : parseFloat(el.value)))}></div>`);
+      }
+      case "choice": {
+        const choices = spec.choices ?? [];
+        const numeric = choices.length > 0 && typeof choices[0] === "number";
+        return card(html`${head("")}<select @change=${on((el) => (numeric ? Number(el.value) : el.value))}>${choices.map(
+          (c) => html`<option value=${c} ?selected=${String(c) === String(value)}>${c}</option>`,
+        )}</select>`);
+      }
+      case "preset": {
+        const presets = store.boot.presets || [];
+        const current = value == null ? defaultPreset() : String(value);
+        const options = presets.includes(current) ? presets : [...presets, current];
+        return card(html`${head("")}<select @change=${on((el) => el.value || defaultPreset())}>${options.map(
+          (name) => html`<option value=${name} ?selected=${name === current}>${presets.includes(name) ? name : `Custom: ${name}`}</option>`,
+        )}</select>`);
+      }
+      case "texture": {
+        const current = value == null ? "" : String(value);
+        /** @type {{ label: string, path: string }[]} */
+        const options = [{ label: "None", path: "" }, ...(store.boot.textures || [])];
+        if (current && !options.some((o) => o.path === current)) {
+          options.push({ label: `Custom: ${current}`, path: current });
+        }
+        return card(html`${head("")}<select @change=${on((el) => el.value || null)}>${options.map(
+          (o) => html`<option value=${o.path} ?selected=${o.path === current}>${o.label}</option>`,
+        )}</select>`);
+      }
+      case "path":
+      case "text":
+      case "color": {
+        // These show their value in the header only once edited, and bind the
+        // loaded value so normalizing an edit (trim) never rewrites the input.
+        const out = this._touched.has(key) ? show(value) : "";
+        const loaded = this._loaded[key];
+        const input =
+          spec.type === "color"
+            ? html`<input type="color" .value=${String(loaded || "#ffffff")} @input=${on((el) => el.value)}>`
+            : html`<input type="text" placeholder=${spec.type === "path" ? "null = off / system default" : "null = off"} .value=${String(loaded || "")}
+                @input=${on((el) => (spec.type === "path" ? el.value.trim() : el.value) || null)}>`;
+        return card(html`${head(out)}<div class="row">${input}</div>`);
+      }
+      default:
+        return nothing;
+    }
+  }
+
+  /** @param {BootData["layout"][number]} section */
+  _section(section) {
+    return html`<section class="control-group"><h4>${section.title}</h4><div class="controls">${section.fields.map(
+      ({ key, label }) => this._control(key, label),
+    )}</div></section>`;
+  }
+
+  render() {
+    if (!store.current) return nothing;
+    if (this._sizedFor !== store.model) {
+      // A new model (track switch, reset): size ranges afresh.
+      this._maxima = {};
+      this._touched = new Set();
+      this._loaded = { ...store.model };
+      this._sizedFor = store.model;
+    }
+    const layout = store.boot.layout;
+    return html`<div class="style-head">
+      <h3>Style</h3>
+      <button id="reset-style" class="btn small" @click=${resetStyle}>Reset to preset</button>
+    </div>
+    <div id="style-controls">${layout.filter((s) => !s.advanced).map((s) => this._section(s))}<details class="advanced" ?open=${this._advancedOpen}
+      @toggle=${(/** @type {Event} */ e) => (this._advancedOpen = /** @type {HTMLDetailsElement} */ (e.target).open)}><summary>Advanced</summary>${layout
+        .filter((s) => s.advanced)
+        .map((s) => this._section(s))}</details></div>`;
+  }
+}
