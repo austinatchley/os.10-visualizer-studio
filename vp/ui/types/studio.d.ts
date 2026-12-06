@@ -1,4 +1,4 @@
-// Ambient types for the studio frontend (vp/ui/static/app.js), checked by `tsc`.
+// Ambient types for the studio frontend (vp/ui/static/**/*.js), checked by `tsc`.
 // Dev-only: nothing here is served or emitted.
 //
 // API shapes come from api.d.ts, which is GENERATED from the Pydantic models in
@@ -40,21 +40,6 @@ type StyleValue = string | number | boolean | null;
  */
 type Style = Record<string, StyleValue>;
 
-// --- Client state ------------------------------------------------------------
-
-interface JobRow {
-  label: HTMLElement;
-  status: HTMLElement;
-  fill: HTMLElement;
-  err: HTMLElement;
-  cancel: HTMLButtonElement;
-  reveal: HTMLButtonElement;
-  cancelling: boolean;
-  video: HTMLVideoElement;
-  url: string | null;
-  lastStatus: JobStatus | null;
-}
-
 // --- Desktop bridge (#121) ------------------------------------------------------
 
 /** Every DesktopApi call resolves to this; failures carry `error`, never throw. */
@@ -80,21 +65,18 @@ interface Window {
   pywebview?: { api: DesktopApi };
 }
 
+/** The fields of the studio store (core/store.js) that `store.set()` assigns. */
 interface StudioState {
-  /** Loaded by init() before anything reads it. */
   boot: BootData;
-  /** The desktop bridge, once pywebview is ready; null in a browser. */
   desktop: DesktopApi | null;
-  tracks: TrackListEntry[];
+  folders: DesktopResult | null;
+  tracks: TrackListEntry[] | null;
   current: TrackDetail | null;
   model: Style;
-  jobRows?: Record<string, JobRow>;
-  /** The open track's posting kit, once loaded (#53). */
-  post?: PostKit;
-  dropFiles: File[];
-}
-
-/** The toast element keeps its hide timer on itself. */
-interface HTMLElement {
-  _t?: ReturnType<typeof setTimeout>;
+  post: PostKit | undefined;
+  postFill: number;
+  jobs: JobSummary[];
+  previews: Record<string, string>;
+  status: { text: string; busy: boolean };
+  modalOpen: boolean;
 }

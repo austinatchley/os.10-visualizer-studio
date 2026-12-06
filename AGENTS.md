@@ -97,10 +97,17 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   one transition is visible. `progress=`/`cancel=` support the UI job runner.
   The studio has two render lanes (`_export_lock`, `_preview_lock`): exports run one at a
   time, previews run one at a time, and a preview never waits behind an export.
-- **Studio frontend.** Plain JS served as-is (no build step), type-checked with
-  `// @ts-check` + `tsconfig.json` (`strict`). Annotate API results with the response
-  type (`/** @type {TrackDetail} */ const t = await api(...)`); `$`/`pick` infer the
-  element type from the annotated variable. API types are **generated** from
+- **Studio frontend.** Lit components (#29), plain JS served as-is (no build step),
+  type-checked with `// @ts-check` + `tsconfig.json` (`strict`). `app.js` only boots;
+  `components/` are `vs-*` elements, and `core/` holds the store and the actions (the
+  only writers of state). Components extend `StudioElement`: light DOM (one layered
+  `styles.css`; tags are `display: contents`, so the markup matches plain HTML) and a
+  re-render on every store change. Inputs the user types into bind a snapshot taken
+  when they open, never live state. Lit is vendored in `static/vendor/lit.js` (typed by
+  `vendor/lit.d.ts`) and imported by relative path: no CDN (the desktop app is offline)
+  and no import map (older macOS WebKit lacks them). Bumping it means
+  `node scripts/vendor_lit.mjs`; a test checks the version. Annotate API results with
+  the response type (`/** @type {TrackDetail} */ const t = await api(...)`). API types are **generated** from
   `vp/ui/models.py`: change a model → `python scripts/gen_api_types.py` → commit both
   files. A test (stale `openapi.json`) and the CI typecheck job (stale `api.d.ts`) enforce it.
 - **Reactive layers.** Anything that moves with the music per frame is drawn in

@@ -56,7 +56,8 @@ and update the PR.
 ## Before opening a PR
 
 - [ ] `ruff check .` and `ruff format --check .` pass.
-- [ ] `npm run typecheck` passes (studio frontend changes).
+- [ ] `npm run typecheck` passes and `node scripts/e2e_studio.mjs` prints ALL PASSED
+      (studio frontend changes; it drives every studio interaction in Chromium).
 - [ ] Changed `vp/ui/models.py`? Ran `python scripts/gen_api_types.py` and committed `openapi.json` + `api.d.ts`.
 - [ ] `pytest -q` passes (55+ tests; integration tests render short fixtures).
 - [ ] `vp inspect fixtures/d_short` and `vp render fixtures/d_short --aspect all`

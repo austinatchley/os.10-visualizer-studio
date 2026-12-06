@@ -9,7 +9,7 @@ Closes #
 ## How tested
 
 - [ ] `ruff check .` and `ruff format --check .`
-- [ ] `npm run typecheck` (if `vp/ui/static/` changed)
+- [ ] `npm run typecheck` and `node scripts/e2e_studio.mjs` (if `vp/ui/static/` changed)
 - [ ] `pytest -q`
 - [ ] `vp render fixtures/d_short --aspect all` (or explain why not)
 - [ ] Studio screenshots in the Screenshots section (`scripts/screenshot_ui.mjs`)

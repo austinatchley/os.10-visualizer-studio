@@ -590,14 +590,10 @@ v1 plus os.10.vs, the post-v1 studio, are shipped, including the `vgm` preset
 readouts, schematic background, and video clips as timeline segments (#14). Full renders
 got ~23% faster with identical output (#97), and every render writes a posting kit:
 thumbnails plus paste-ready title, description, and hashtags (#53). `vp publish`
-uploads them to YouTube, Shorts, and Instagram Reels (#119). CI installs
+uploads them to YouTube, Shorts, and Instagram Reels (#119). Since then: studio clip
+management (#105), faster renders (#108), clip in-points and speed ramps (#109),
+section-paced cuts (#11), and a componentized studio frontend (#29). CI installs
 `.[dev,ui]`, generates fixtures, and runs the full suite.
 
 Open work is tracked in
-[issues](https://github.com/austinatchley/os.10-visualizer-studio/issues):
-
-- #105 studio clip management
-- #108 render speed, part 2
-- #109 clip in-points and speed ramps
-- #11 advanced section/phrase detection
-- #29 frontend componentization (Lit)
+[issues](https://github.com/austinatchley/os.10-visualizer-studio/issues).

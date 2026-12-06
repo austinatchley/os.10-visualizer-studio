@@ -448,7 +448,7 @@ os.10-visualizer-studio/
     assets/fonts/             # bundled OFL faces + licenses
     desktop.py                # `vp desktop`: native window over the studio
     ui/                       # local web studio
-      server.py  static/
+      server.py  static/      # app.js boots; components/ (Lit), core/ (store, actions)
   packaging/                  # PyInstaller spec + entry for the desktop app
   presets/
     vgm.json                  # overrides on the built-in datahud default
@@ -548,8 +548,8 @@ os.10-visualizer-studio/
   progress/cancel, playback, the drag-and-drop builder + image reorder (#24), inline
   metadata, and debounced autosave (#25) are shipped. #113 streamlined it: grouped,
   labeled controls with a collapsed Advanced section, one Export for all aspects, and
-  the A/B compare (#23) removed. Frontend
-  componentization is tracked in #29.
+  the A/B compare (#23) removed. #29 split the frontend into Lit components
+  (vendored, light DOM, layered CSS) with one observable store, still with no build step.
 - **D16 — VGM look (#37).** A single `vgm` preset supplies a film grade + a translucent
   watermark overlay layer, all in the existing FFmpeg + Pillow pipeline (no
   shaders/generators, single encode pass). Adds a `text` `STYLE_FIELDS` type for
@@ -587,7 +587,7 @@ os.10-visualizer-studio/
 - **M4 — Expansion:** video snippets (#14) landed with M5; waveform and overlays landed early.
 - **Post-v1 — Web studio:** foundation, jobs/progress/playback/A-B, create-project, image
   editing (#38), track deletion (#39), drag-and-drop builder + reorder (#24), inline
-  metadata, and autosave (#25) are implemented. Frontend componentization remains (#29).
+  metadata, and autosave (#25) are implemented, and the frontend is Lit components (#29).
 - **Post-v1 — Color (#20/#21):** `saturation`/`grade` (including `analog`) and
   beat-reactive `color_punch` ship in the finish chain; mono at `saturation: 0`.
 - **Post-v1 — VGM preset (#37):** `vgm` preset ships with a `grade` filter (sunset/night/
