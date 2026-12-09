@@ -122,6 +122,7 @@ class AspectInfo(BaseModel):
 class StudioField(BaseModel):
     key: str
     label: str
+    looks: list[str]  # the looks this control changes; hidden under the others (#143)
 
 
 class StudioSection(BaseModel):

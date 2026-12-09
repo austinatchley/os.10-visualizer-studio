@@ -42,6 +42,9 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   Also place the key in `config.STUDIO_LAYOUT` (a section, `advanced` if it's a tuning
   knob) or `STUDIO_HIDDEN` (CLI/`track.json` only); a test enforces it. Keep the
   studio's core sections short: the default look should need no tuning.
+  A key the sampler look reads goes in `config.LOOK_STYLE_KEYS["sampler"]`; every
+  other control is hidden under that look (#143), and a test checks the sampler's
+  output ignores those keys.
 - **The default is the product.** `DEFAULT_STYLE` is the data-HUD look (`datahud`); a
   track with no options must render postable output. New layers default *on*, and every
   change to the default look gets checked on the real-beat fixtures, not only the

@@ -29,6 +29,7 @@ from ..config import (
     DEFAULT_STYLE,
     STUDIO_LAYOUT,
     STYLE_FIELDS,
+    looks_for,
     preset_names,
     resolve_post,
     resolve_style,
@@ -491,7 +492,10 @@ def create_app(
                 {
                     "title": section["title"],
                     "advanced": section["advanced"],
-                    "fields": [{"key": k, "label": label} for k, label in section["fields"]],
+                    "fields": [
+                        {"key": k, "label": label, "looks": looks_for(k)}
+                        for k, label in section["fields"]
+                    ],
                 }
                 for section in STUDIO_LAYOUT
             ],

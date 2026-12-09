@@ -147,6 +147,20 @@ def test_studio_layout_places_every_style_key_once():
     assert set(placed) | STUDIO_HIDDEN == set(STYLE_FIELDS)
 
 
+def test_boot_layout_marks_each_control_with_its_looks(client):
+    """Controls the sampler doesn't read are photo-only, so the studio hides them (#143)."""
+    fields = {
+        f["key"]: f["looks"]
+        for section in client.get("/api/boot").json()["layout"]
+        for f in section["fields"]
+    }
+    assert fields["accent_color"] == ["photo", "sampler"]
+    assert fields["look"] == ["photo", "sampler"]
+    assert fields["grain"] == ["photo"]
+    assert fields["beats_per_cut"] == ["photo"]
+    assert all("photo" in looks for looks in fields.values())
+
+
 def test_boot_layout(client):
     layout = client.get("/api/boot").json()["layout"]
     core = [f["key"] for s in layout if not s["advanced"] for f in s["fields"]]

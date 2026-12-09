@@ -616,6 +616,8 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+            /** Looks */
+            looks: string[];
         };
         /**
          * StudioSection

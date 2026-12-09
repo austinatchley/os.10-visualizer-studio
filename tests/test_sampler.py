@@ -12,7 +12,7 @@ from PIL import Image
 
 from vp import sampler
 from vp.aspects import ASPECTS
-from vp.config import DEFAULT_STYLE, resolve_style
+from vp.config import DEFAULT_STYLE, LOOK_STYLE_KEYS, STYLE_FIELDS, resolve_style
 from vp.render import output_size
 from vp.spectrum import SAMPLE_RATE, note_peaks, spectrum_frames
 from vp.status import render_fingerprint
@@ -100,6 +100,41 @@ def test_layers_draw_box_sized_rgba_inside_the_frame(size):
         for k in (0, n - 1):
             img = layer.frame(k)
             assert img.mode == "RGBA" and img.size == (box.width, box.height)
+
+
+def _perturbed(key: str, value):
+    """A different value for a style key (raw: the sampler code must not read it)."""
+    spec = STYLE_FIELDS[key]
+    kind = spec["type"]
+    if kind == "bool":
+        return not value
+    if kind in ("int", "float"):
+        hi = spec.get("max")
+        return spec.get("min", 0) if hi is not None and value == hi else (hi or value + 1)
+    if kind == "choice":
+        return next(c for c in spec["choices"] if c != value)
+    if kind == "color":
+        return "#123456" if value != "#123456" else "#654321"
+    return "/nonexistent/perturbed"  # text, path, texture
+
+
+def test_sampler_ignores_keys_outside_its_list():
+    """The studio hides every control the sampler doesn't read (#143), so the
+    board and every layer must draw the same bytes whatever those keys hold."""
+    base = _style()
+    keys = set(STYLE_FIELDS) - LOOK_STYLE_KEYS["sampler"]
+    other = {**base, **{k: _perturbed(k, base[k]) for k in keys}}
+    assert all(other[k] != base[k] for k in keys)
+    size = (270, 480)
+    a = sampler.draw_board(size, base, BEATMAP, "Demo", ["artist", "album"], None, seed=3)
+    b = sampler.draw_board(size, other, BEATMAP, "Demo", ["artist", "album"], None, seed=3)
+    assert a.tobytes() == b.tobytes()
+    layers_a, n = _layers(size, base)
+    layers_b, _ = _layers(size, other)
+    for la, lb in zip(layers_a, layers_b, strict=True):
+        assert la.box == lb.box
+        for k in (0, n // 2, n - 1):
+            assert la.frame(k).tobytes() == lb.frame(k).tobytes(), la.name
 
 
 def test_layers_survive_the_worker_pool_pickle():
