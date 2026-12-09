@@ -362,6 +362,82 @@ def test_preview_failure_with_media_intact_still_raises(client, monkeypatch):
         client.post("/api/tracks/demo_track/preview", json=body)
 
 
+def _wait_until(cond, timeout=10.0):
+    end = time.time() + timeout
+    while not cond():
+        assert time.time() < end, "timed out"
+        time.sleep(0.01)
+
+
+def test_newer_preview_supersedes_a_queued_one(client, monkeypatch):
+    """A preview still waiting for the lock stops when a newer one arrives (#138)."""
+    import vp.ui.server as server
+
+    rendered: list[str] = []
+
+    def fake_render(track, aspect, beatmap, dest, **kwargs):
+        rendered.append(track.style["preset"])
+        return dest
+
+    monkeypatch.setattr(server, "render", fake_render)
+    results: dict = {}
+
+    def post(name, preset):
+        body = {"aspects": ["vertical"], "style": {"preset": preset}, "client": "tab"}
+        results[name] = client.post("/api/tracks/demo_track/preview", json=body)
+
+    _preview_lock.acquire()
+    try:
+        old = threading.Thread(target=post, args=("old", "datahud"))
+        old.start()
+        _wait_until(lambda: client.app.state.preview_gen == 1)
+        new = threading.Thread(target=post, args=("new", "vgm"))
+        new.start()
+        _wait_until(lambda: client.app.state.preview_gen == 2)
+    finally:
+        _preview_lock.release()
+    old.join(timeout=30)
+    new.join(timeout=30)
+    assert results["old"].status_code == 409
+    assert results["new"].status_code == 200
+    assert rendered == ["vgm"]
+
+
+def test_newer_preview_cancels_a_running_one(client, monkeypatch):
+    import vp.ui.server as server
+    from vp.render import RenderCancelled
+
+    def fake_render(track, aspect, beatmap, dest, cancel=None, **kwargs):
+        client.app.state.preview_latest["tab"] += 1  # a newer request arrives mid-render
+        assert cancel is not None and cancel()
+        raise RenderCancelled("render cancelled")
+
+    monkeypatch.setattr(server, "render", fake_render)
+    body = {"aspects": ["vertical"], "style": {"preset": "datahud"}, "client": "tab"}
+    res = client.post("/api/tracks/demo_track/preview", json=body)
+    assert res.status_code == 409
+    assert "newer preview" in res.json()["detail"]
+
+
+def test_previews_from_other_clients_never_cancel_each_other(client, monkeypatch):
+    """Another tab, the desktop smoke test, or a script must not cancel ours."""
+    import vp.ui.server as server
+
+    seen: list = []
+
+    def fake_render(track, aspect, beatmap, dest, cancel=None, **kwargs):
+        client.app.state.preview_gen += 1
+        client.app.state.preview_latest["other-tab"] = client.app.state.preview_gen
+        seen.append(cancel())
+        return dest
+
+    monkeypatch.setattr(server, "render", fake_render)
+    for extra in ({"client": "tab"}, {}):
+        body = {"aspects": ["vertical"], "style": {"preset": "datahud"}, **extra}
+        assert client.post("/api/tracks/demo_track/preview", json=body).status_code == 200
+    assert seen == [False, False]
+
+
 def test_preview_rejects_unknown_aspect_in_list(client):
     res = client.post(
         "/api/tracks/demo_track/preview",

@@ -85,6 +85,18 @@ try {
   await sleep(1600);
   check(await page.$eval("details.advanced", (d) => d.open), "Advanced stays open");
   check((await j(`/api/tracks/${id}`)).style.beats_per_cut === 6, "style autosaved");
+  // Preset switch (#138): the new preset's values apply, the track's own edits stay.
+  const presetSelect = page.locator('.control[data-key="preset"] select');
+  await presetSelect.selectOption("sampler");
+  await sleep(1600);
+  await idle();
+  check((await page.locator('.control[data-key="look"] select').inputValue()) === "sampler", "preset switch applies its look");
+  check((await page.textContent('.control[data-key="beats_per_cut"] output')) === "6", "preset switch keeps own edits");
+  check((await j(`/api/tracks/${id}`)).style.look === "sampler", "preset switch saved");
+  await presetSelect.selectOption("datahud");
+  await sleep(1600);
+  await idle();
+  check((await page.locator('.control[data-key="look"] select').inputValue()) === "photo", "switching back restores the look");
   await idle();
   const pathInput = page.locator('.control input[type=text]').first();
   if (await pathInput.count()) {

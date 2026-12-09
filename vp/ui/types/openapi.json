@@ -1830,6 +1830,17 @@
             "type": "boolean",
             "title": "Preview",
             "default": false
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
           }
         },
         "type": "object",

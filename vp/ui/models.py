@@ -101,6 +101,9 @@ class RenderPayload(BaseModel):
     aspects: list[str] | None = None
     style: dict[str, object]
     preview: bool = False
+    # Previews only (#138): a newer preview from the same client id cancels this
+    # one. The studio sends one id per page; without one, nothing supersedes it.
+    client: str | None = None
 
 
 # --- Responses -----------------------------------------------------------------

@@ -108,7 +108,10 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   time, previews run one at a time, and a preview never waits behind an export.
   A preview reads the track only once it holds `_preview_lock` (it renders the media
   as it is then), and one whose media is removed mid-render answers 409, which the
-  studio drops quietly: the removal schedules a fresh preview (#133).
+  studio drops quietly: the removal schedules a fresh preview (#133). A newer preview
+  request supersedes every older one, queued or mid-render (`cancel=`), with the same
+  409 (#138). The studio's preset dropdown rebases the model onto the new preset,
+  keeping only the keys the user changed from the old one.
 - **Studio frontend.** Lit components (#29), plain JS served as-is (no build step),
   type-checked with `// @ts-check` + `tsconfig.json` (`strict`). `app.js` only boots;
   `components/` are `vs-*` elements, and `core/` holds the store and the actions (the
