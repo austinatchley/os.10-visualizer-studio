@@ -739,12 +739,30 @@ def test_update_metadata_rejects_empty_title(client):
 def test_update_metadata_clears_optional_fields(client):
     client.put(
         "/api/tracks/demo_track/metadata",
-        json={"artist": "AUSTIN", "handle": "@austin"},
+        json={"artist": "AUSTIN", "album": "os.trumentals", "handle": "@austin"},
     )
-    res = client.put("/api/tracks/demo_track/metadata", json={"artist": "", "handle": ""})
+    res = client.put(
+        "/api/tracks/demo_track/metadata", json={"artist": "", "album": " ", "handle": ""}
+    )
     assert res.status_code == 200
     assert res.json()["artist"] is None
+    assert res.json()["album"] is None
     assert res.json()["handle"] is None
+    # Cleared fields leave track.json rather than being saved as "" or null.
+    manifest = json.loads((Path(client.app.state.root) / "demo_track" / "track.json").read_text())
+    assert not {"artist", "album", "handle"} & set(manifest)
+
+
+def test_update_metadata_sets_album(client):
+    res = client.put("/api/tracks/demo_track/metadata", json={"album": "  os.trumentals "})
+    assert res.status_code == 200, res.text
+    assert res.json()["album"] == "os.trumentals"
+    assert client.get("/api/tracks/demo_track").json()["album"] == "os.trumentals"
+    manifest = json.loads((Path(client.app.state.root) / "demo_track" / "track.json").read_text())
+    assert manifest["album"] == "os.trumentals"
+    # Fields left out of the payload are untouched.
+    res = client.put("/api/tracks/demo_track/metadata", json={"artist": "AUSTIN"})
+    assert res.json()["album"] == "os.trumentals"
 
 
 def test_ab_preview_jobs_render_distinct_files(client):

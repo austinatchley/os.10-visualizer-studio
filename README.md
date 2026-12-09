@@ -397,7 +397,7 @@ can't decode is flagged **broken** (hover for the reason); renders skip it. Drag
 reorders: on a track without clips it rewrites the `images` order, as before. With
 clips it writes `timeline` to `track.json`, and **Use auto mix** removes it again.
 Adding or removing files keeps an explicit `timeline` or `clips` list valid: new files
-go at the end and deleted ones drop out. The track list and header show the clip count. The track header has inline **title / artist / handle** fields
+go at the end and deleted ones drop out. The track list and header show the clip count. The track header has inline **title / artist / album / handle** fields
 that write back to `track.json`; the track keeps its folder-based id, so renaming never
 moves outputs. **Delete
 track** removes the whole folder after a confirmation; running jobs for that track are

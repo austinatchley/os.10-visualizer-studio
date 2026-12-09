@@ -517,6 +517,8 @@ export interface components {
             title?: string | null;
             /** Artist */
             artist?: string | null;
+            /** Album */
+            album?: string | null;
             /** Handle */
             handle?: string | null;
         };
@@ -528,6 +530,8 @@ export interface components {
             title: string;
             /** Artist */
             artist: string | null;
+            /** Album */
+            album: string | null;
             /** Handle */
             handle: string | null;
         };
@@ -943,6 +947,8 @@ export interface components {
             title: string;
             /** Artist */
             artist: string | null;
+            /** Album */
+            album: string | null;
             /** Handle */
             handle: string | null;
             /** Path */

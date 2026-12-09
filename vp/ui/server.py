@@ -593,6 +593,7 @@ def create_app(
             "id": track.id,
             "title": track.title,
             "artist": track.artist,
+            "album": track.album,
             "handle": track.handle,
             "path": str(track.root),
             "audio": track.audio.name,
@@ -740,16 +741,22 @@ def create_app(
             if not title:
                 raise HTTPException(status_code=400, detail="title cannot be empty")
             manifest["title"] = title
-        if payload.artist is not None:
-            manifest["artist"] = payload.artist.strip() or None
-        if payload.handle is not None:
-            manifest["handle"] = payload.handle.strip() or None
+        # Optional fields: an empty value removes the key from track.json.
+        for key in ("artist", "album", "handle"):
+            value = getattr(payload, key)
+            if value is None:
+                continue
+            if value.strip():
+                manifest[key] = value.strip()
+            else:
+                manifest.pop(key, None)
         write_manifest(track.root, manifest)
         updated = load_track(track.root)
         return {
             "id": updated.id,
             "title": updated.title,
             "artist": updated.artist,
+            "album": updated.album,
             "handle": updated.handle,
         }
 

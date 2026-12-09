@@ -1568,6 +1568,17 @@
             ],
             "title": "Artist"
           },
+          "album": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Album"
+          },
           "handle": {
             "anyOf": [
               {
@@ -1604,6 +1615,17 @@
             ],
             "title": "Artist"
           },
+          "album": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Album"
+          },
           "handle": {
             "anyOf": [
               {
@@ -1621,6 +1643,7 @@
           "id",
           "title",
           "artist",
+          "album",
           "handle"
         ],
         "title": "MetadataResult"
@@ -2401,6 +2424,17 @@
             ],
             "title": "Artist"
           },
+          "album": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Album"
+          },
           "handle": {
             "anyOf": [
               {
@@ -2450,6 +2484,7 @@
           "id",
           "title",
           "artist",
+          "album",
           "handle",
           "path",
           "audio",
