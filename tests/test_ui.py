@@ -383,7 +383,7 @@ def test_newer_preview_supersedes_a_queued_one(client, monkeypatch):
     results: dict = {}
 
     def post(name, preset):
-        body = {"aspects": ["vertical"], "style": {"preset": preset}}
+        body = {"aspects": ["vertical"], "style": {"preset": preset}, "client": "tab"}
         results[name] = client.post("/api/tracks/demo_track/preview", json=body)
 
     _preview_lock.acquire()
@@ -408,15 +408,34 @@ def test_newer_preview_cancels_a_running_one(client, monkeypatch):
     from vp.render import RenderCancelled
 
     def fake_render(track, aspect, beatmap, dest, cancel=None, **kwargs):
-        client.app.state.preview_gen += 1  # a newer request arrives mid-render
+        client.app.state.preview_latest["tab"] += 1  # a newer request arrives mid-render
         assert cancel is not None and cancel()
         raise RenderCancelled("render cancelled")
 
     monkeypatch.setattr(server, "render", fake_render)
-    body = {"aspects": ["vertical"], "style": {"preset": "datahud"}}
+    body = {"aspects": ["vertical"], "style": {"preset": "datahud"}, "client": "tab"}
     res = client.post("/api/tracks/demo_track/preview", json=body)
     assert res.status_code == 409
     assert "newer preview" in res.json()["detail"]
+
+
+def test_previews_from_other_clients_never_cancel_each_other(client, monkeypatch):
+    """Another tab, the desktop smoke test, or a script must not cancel ours."""
+    import vp.ui.server as server
+
+    seen: list = []
+
+    def fake_render(track, aspect, beatmap, dest, cancel=None, **kwargs):
+        client.app.state.preview_gen += 1
+        client.app.state.preview_latest["other-tab"] = client.app.state.preview_gen
+        seen.append(cancel())
+        return dest
+
+    monkeypatch.setattr(server, "render", fake_render)
+    for extra in ({"client": "tab"}, {}):
+        body = {"aspects": ["vertical"], "style": {"preset": "datahud"}, **extra}
+        assert client.post("/api/tracks/demo_track/preview", json=body).status_code == 200
+    assert seen == [False, False]
 
 
 def test_preview_rejects_unknown_aspect_in_list(client):

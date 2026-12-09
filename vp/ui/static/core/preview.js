@@ -18,6 +18,9 @@ export function schedulePreview() {
 }
 
 let previewSeq = 0;
+// This page's id: the server cancels our older previews when a newer one arrives,
+// never another tab's (#138).
+const previewClient = Math.random().toString(36).slice(2);
 /** Render a short preview of every aspect; <vs-preview-panel> plays them. */
 export async function preview() {
   const track = store.current;
@@ -30,7 +33,11 @@ export async function preview() {
     /** @type {PreviewResult} */
     const res = await api(trackUrl(track.id, "preview"), {
       method: "POST",
-      body: JSON.stringify({ aspects: Object.keys(store.boot.aspects), style: store.model }),
+      body: JSON.stringify({
+        aspects: Object.keys(store.boot.aspects),
+        style: store.model,
+        client: previewClient,
+      }),
     });
     if (stale()) return;
     const stamp = Date.now();

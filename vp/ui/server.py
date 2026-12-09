@@ -469,10 +469,12 @@ def create_app(
     app.state.jobs_order: list[str] = []
     app.state.jobs_lock = threading.Lock()
     # Preview generations (#138): every preview request takes the next number, and
-    # an older preview stops (queued or mid-render) once a newer one arrives. The
-    # studio only ever shows its latest request, so finishing older ones only
-    # delays it.
+    # an older preview stops (queued or mid-render) once a newer one from the same
+    # client arrives. The studio only ever shows its latest request, so finishing
+    # older ones only delays it. Other clients (another tab, the desktop smoke test,
+    # scripts) never cancel each other.
     app.state.preview_gen = 0
+    app.state.preview_latest: dict[str, int] = {}  # client id -> newest generation
     app.state.preview_gen_lock = threading.Lock()
 
     def _check_texture(style: dict) -> None:
@@ -819,12 +821,15 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from None
         _check_texture(style)
 
+        client = payload.client
         with app.state.preview_gen_lock:
             app.state.preview_gen += 1
             gen = app.state.preview_gen
+            if client is not None:
+                app.state.preview_latest[client] = gen
 
         def superseded() -> bool:
-            return app.state.preview_gen != gen
+            return client is not None and app.state.preview_latest.get(client) != gen
 
         def stale() -> HTTPException:
             return HTTPException(status_code=409, detail="a newer preview replaced this one")

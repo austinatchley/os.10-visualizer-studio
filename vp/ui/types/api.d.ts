@@ -607,6 +607,8 @@ export interface components {
              * @default false
              */
             preview: boolean;
+            /** Client */
+            client?: string | null;
         };
         /** StudioField */
         StudioField: {
