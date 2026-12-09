@@ -53,6 +53,10 @@ export async function preview() {
  * @param {StyleValue} value
  */
 export function setStyleValue(key, value) {
+  if (key === "preset") {
+    applyPreset(String(value));
+    return;
+  }
   store.model[key] = value;
   store.changed();
   schedulePreview();
@@ -81,6 +85,40 @@ async function saveStyle() {
     // In place: the controls keep their slider ranges (a new object means a new model).
     if (store.current === track) Object.assign(store.model, res.resolved);
     setStatus("autosaved");
+  } catch (err) {
+    fail(err);
+  }
+}
+
+/**
+ * Switch presets, keeping the track's own edits (#138): start from the new
+ * preset and reapply every key where the model differed from the old preset.
+ * Setting only `preset` would let the old preset's values override the new one.
+ * @param {string} name
+ */
+async function applyPreset(name) {
+  const track = store.current;
+  if (!track) return;
+  const before = store.model;
+  const old = String(before.preset || defaultPreset());
+  try {
+    /** @type {[Style, Style]} */
+    const [oldBase, newBase] = await Promise.all([
+      api(`/api/style?preset=${encodeURIComponent(old)}`).catch(() => store.boot.defaults),
+      api(`/api/style?preset=${encodeURIComponent(name)}`),
+    ]);
+    if (store.current !== track || store.model !== before) return; // superseded
+    /** @type {Style} */
+    const model = { ...newBase };
+    for (const [key, value] of Object.entries(before)) {
+      if (key !== "preset" && JSON.stringify(value) !== JSON.stringify(oldBase[key])) {
+        model[key] = value;
+      }
+    }
+    model.preset = name;
+    store.set({ model });
+    schedulePreview();
+    scheduleStyleSave();
   } catch (err) {
     fail(err);
   }
