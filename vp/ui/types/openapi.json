@@ -1858,12 +1858,20 @@
           "label": {
             "type": "string",
             "title": "Label"
+          },
+          "looks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Looks"
           }
         },
         "type": "object",
         "required": [
           "key",
-          "label"
+          "label",
+          "looks"
         ],
         "title": "StudioField"
       },

@@ -222,7 +222,7 @@ STYLE_FIELDS: dict[str, dict] = {
         "type": "choice",
         "choices": ["photo", "sampler"],
         "help": "photo: your images with the data HUD on top; sampler: a hardware-style "
-        "board where the data is the picture and the art is a footer thumbnail (#136)",
+        "board where the data is the picture, with the art in the player at the top (#136)",
     },
     "fit": {
         "type": "choice",
@@ -442,6 +442,30 @@ STUDIO_HIDDEN = frozenset(
         "watermark_y",
     }
 )
+
+# The style keys each look reads (#143). A look missing here reads every key.
+# The studio shows only the controls of the current look; hidden values stay in
+# track.json. A test checks the sampler's output ignores every other key.
+LOOK_STYLE_KEYS: dict[str, frozenset[str]] = {
+    "sampler": frozenset(
+        {
+            "preset",
+            "look",
+            "accent_color",
+            "show_notes",  # the spectrum screen's note callouts
+            "fade_in",
+            "fade_out",
+            "fps",
+        }
+    ),
+}
+
+
+def looks_for(key: str) -> list[str]:
+    """The looks whose output a style key can change."""
+    looks = STYLE_FIELDS["look"]["choices"]
+    return [look for look in looks if key in LOOK_STYLE_KEYS.get(look, STYLE_FIELDS)]
+
 
 DEFAULT_HOOK = {
     "mode": "auto",

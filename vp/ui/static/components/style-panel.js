@@ -1,7 +1,8 @@
 // @ts-check
 // Style controls, generated from the server's STYLE_FIELDS spec and laid out by
 // the studio layout (#113): core sections, then a collapsed Advanced block.
-// Keys the layout leaves out are CLI / track.json only.
+// Keys the layout leaves out are CLI / track.json only. Controls that don't
+// change the current look (#143) are hidden; their values stay in the model.
 import { html, nothing } from "../vendor/lit.js";
 import { defaultPreset, resetStyle, setStyleValue } from "../core/preview.js";
 import { StudioElement, store } from "../core/store.js";
@@ -128,6 +129,14 @@ export class StylePanel extends StudioElement {
     )}</div></section>`;
   }
 
+  /** The layout's sections with only the current look's fields; empty ones drop out. */
+  _visibleLayout() {
+    const look = String(store.model.look ?? store.boot.defaults.look ?? "photo");
+    return store.boot.layout
+      .map((s) => ({ ...s, fields: s.fields.filter((f) => f.looks.includes(look)) }))
+      .filter((s) => s.fields.length > 0);
+  }
+
   render() {
     if (!store.current) return nothing;
     if (this._sizedFor !== store.model) {
@@ -137,14 +146,17 @@ export class StylePanel extends StudioElement {
       this._loaded = { ...store.model };
       this._sizedFor = store.model;
     }
-    const layout = store.boot.layout;
+    const layout = this._visibleLayout();
+    const advanced = layout.filter((s) => s.advanced);
     return html`<div class="style-head">
       <h3>Style</h3>
       <button id="reset-style" class="btn small" @click=${resetStyle}>Reset to preset</button>
     </div>
-    <div id="style-controls">${layout.filter((s) => !s.advanced).map((s) => this._section(s))}<details class="advanced" ?open=${this._advancedOpen}
-      @toggle=${(/** @type {Event} */ e) => (this._advancedOpen = /** @type {HTMLDetailsElement} */ (e.target).open)}><summary>Advanced</summary>${layout
-        .filter((s) => s.advanced)
-        .map((s) => this._section(s))}</details></div>`;
+    <div id="style-controls">${layout.filter((s) => !s.advanced).map((s) => this._section(s))}${advanced.length
+      ? html`<details class="advanced" ?open=${this._advancedOpen}
+      @toggle=${(/** @type {Event} */ e) => (this._advancedOpen = /** @type {HTMLDetailsElement} */ (e.target).open)}><summary>Advanced</summary>${advanced.map(
+        (s) => this._section(s),
+      )}</details>`
+      : nothing}</div>`;
   }
 }

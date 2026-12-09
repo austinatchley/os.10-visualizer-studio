@@ -389,6 +389,10 @@ through the same `resolve_style` path, so an invalid value never reaches disk), 
 (`config.STUDIO_HIDDEN`: `title_font`, `fps`, `supersample`, `zoom`, `texture_blend`,
 and the watermark font/opacity/size/stroke/position); set them in `track.json`, a
 preset, or with CLI flags. Studio edits keep whatever values they already have.
+The panel shows only the controls the current `look` uses (`config.LOOK_STYLE_KEYS`): with
+the `sampler` look that is the preset, look, accent color, and note callouts (plus
+the advanced fades). Hidden values stay in `track.json` and come back when you
+switch to `photo`.
 
 An existing track's **Media** strip lives at the top of the track view and shows the
 timeline in render order (#105). **+ Images** and **+ Clips** add files (clips go to

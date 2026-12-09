@@ -91,12 +91,16 @@ try {
   await sleep(1600);
   await idle();
   check((await page.locator('.control[data-key="look"] select').inputValue()) === "sampler", "preset switch applies its look");
-  check((await page.textContent('.control[data-key="beats_per_cut"] output')) === "6", "preset switch keeps own edits");
+  check((await j(`/api/tracks/${id}`)).style.beats_per_cut === 6, "preset switch keeps own edits");
   check((await j(`/api/tracks/${id}`)).style.look === "sampler", "preset switch saved");
+  // The sampler hides the controls it doesn't read (#143); their values stay.
+  check((await page.locator('.control[data-key="beats_per_cut"]').count()) === 0, "sampler hides photo-only controls");
+  check((await page.locator('.control[data-key="accent_color"]').count()) === 1, "sampler keeps its own controls");
   await presetSelect.selectOption("datahud");
   await sleep(1600);
   await idle();
   check((await page.locator('.control[data-key="look"] select').inputValue()) === "photo", "switching back restores the look");
+  check((await page.textContent('.control[data-key="beats_per_cut"] output')) === "6", "hidden values come back with the photo look");
   await idle();
   const pathInput = page.locator('.control input[type=text]').first();
   if (await pathInput.count()) {
