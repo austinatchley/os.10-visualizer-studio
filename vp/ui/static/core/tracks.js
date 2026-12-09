@@ -68,14 +68,14 @@ export async function deleteTrack() {
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let metaSaveId;
 
-/** @param {{ title: string, artist: string, handle: string }} fields */
+/** @param {{ title: string, artist: string, album: string, handle: string }} fields */
 export function scheduleMetadataSave(fields) {
   if (!store.current) return;
   clearTimeout(metaSaveId);
   metaSaveId = setTimeout(() => saveMetadata(fields), 800);
 }
 
-/** @param {{ title: string, artist: string, handle: string }} fields */
+/** @param {{ title: string, artist: string, album: string, handle: string }} fields */
 async function saveMetadata(fields) {
   const track = store.current;
   if (!track) return;
@@ -88,12 +88,18 @@ async function saveMetadata(fields) {
     /** @type {MetadataResult} */
     const res = await api(trackUrl(track.id, "metadata"), {
       method: "PUT",
-      body: JSON.stringify({ title, artist: fields.artist.trim(), handle: fields.handle.trim() }),
+      body: JSON.stringify({
+        title,
+        artist: fields.artist.trim(),
+        album: fields.album.trim(),
+        handle: fields.handle.trim(),
+      }),
     });
-    const renamed = res.title !== track.title;
-    Object.assign(track, { title: res.title, artist: res.artist, handle: res.handle });
+    // Title, artist and album are drawn in the video; the handle is post text only.
+    const shown = res.title !== track.title || res.artist !== track.artist || res.album !== track.album;
+    Object.assign(track, { title: res.title, artist: res.artist, album: res.album, handle: res.handle });
     await loadTrackList();
-    if (renamed) schedulePreview();
+    if (shown) schedulePreview();
     loadPost(false);
     setStatus("metadata saved");
   } catch (err) {

@@ -1,5 +1,5 @@
 // @ts-check
-// The open track's title, artist and handle (autosaved), and Delete.
+// The open track's title, artist, album and handle (autosaved), and Delete.
 import { html, keyed, nothing } from "../vendor/lit.js";
 import { StudioElement, store } from "../core/store.js";
 import { deleteTrack, scheduleMetadataSave } from "../core/tracks.js";
@@ -8,7 +8,7 @@ import { plural } from "../core/ui.js";
 export class TrackHead extends StudioElement {
   constructor() {
     super();
-    /** @type {{ id: string, title: string, artist: string, handle: string } | null} */
+    /** @type {{ id: string, title: string, artist: string, album: string, handle: string } | null} */
     this._fill = null;
   }
 
@@ -18,6 +18,7 @@ export class TrackHead extends StudioElement {
     scheduleMetadataSave({
       title: value("#track-title"),
       artist: value("#track-artist"),
+      album: value("#track-album"),
       handle: value("#track-handle"),
     });
   }
@@ -32,7 +33,7 @@ export class TrackHead extends StudioElement {
     // The inputs bind a snapshot taken when the track opens (and are rebuilt
     // per track), so saving never rewrites what the user is typing.
     if (this._fill?.id !== t.id) {
-      this._fill = { id: t.id, title: t.title || "", artist: t.artist || "", handle: t.handle || "" };
+      this._fill = { id: t.id, title: t.title || "", artist: t.artist || "", album: t.album || "", handle: t.handle || "" };
     }
     const f = this._fill;
     return html`<div class="track-head">
@@ -40,6 +41,7 @@ export class TrackHead extends StudioElement {
         ${keyed(t.id, html`<input id="track-title" class="meta-input meta-title" placeholder="Track title" aria-label="Track title" .value=${f.title} @input=${changed}>
         <div class="meta-row">
           <input id="track-artist" class="meta-input" placeholder="Artist" aria-label="Artist" .value=${f.artist} @input=${changed}>
+          <input id="track-album" class="meta-input" placeholder="Album" aria-label="Album" .value=${f.album} @input=${changed}>
           <input id="track-handle" class="meta-input" placeholder="Handle (@name)" aria-label="Handle" .value=${f.handle} @input=${changed}>
         </div>`)}
         <span id="track-meta" class="dim">${line}</span>

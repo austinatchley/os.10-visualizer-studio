@@ -71,6 +71,7 @@ class StylePayload(BaseModel):
 class MetadataPayload(BaseModel):
     title: str | None = None
     artist: str | None = None
+    album: str | None = None
     handle: str | None = None
 
 
@@ -198,6 +199,7 @@ class TrackDetail(BaseModel):
     id: str
     title: str
     artist: str | None
+    album: str | None
     handle: str | None
     path: str
     audio: str
@@ -231,6 +233,7 @@ class MetadataResult(BaseModel):
     id: str
     title: str
     artist: str | None
+    album: str | None
     handle: str | None
 
 
