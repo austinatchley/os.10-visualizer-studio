@@ -26,6 +26,7 @@ from typing import Protocol
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from . import sampler
 from .audio import decode_mono
 from .config import parse_color
 from .fonts import READOUT_FONT, load_font, resolve_face
@@ -62,6 +63,8 @@ class ReactiveClip:
 
 
 def wants_reactive(style: dict) -> bool:
+    if style.get("look") == "sampler":
+        return True
     return bool(style["spectrum"]) or bool(style["schematic"]) or wants_readouts(style)
 
 
@@ -412,14 +415,22 @@ def build_layers(
     style: dict,
     beatmap: dict | None = None,
     seed: int = 0,
+    title: str = "",
 ) -> tuple[list[Layer], int]:
     """Analyze the window once and build every enabled layer, bottom first;
-    returns (layers, frames). `seed` picks the schematic board."""
+    returns (layers, frames). `seed` picks the schematic board; `title` feeds
+    the sampler look's event log."""
     fps = int(style["fps"])
     samples, lead = _decode_window(audio, window)
     n = _frames_for(float(window[1]) - float(window[0]), fps)
     data = spectrum_frames(samples, fps, n, SAMPLE_RATE, lead)
     beatmap = beatmap or {}
+    if style.get("look") == "sampler":
+        notes = note_peaks(samples, fps, n, SAMPLE_RATE, lead) if style["show_notes"] else None
+        layers = sampler.build_layers(
+            samples, lead, data, notes, window, size, style, beatmap, title, SAMPLE_RATE
+        )
+        return layers, n
     frames = None
     if style["schematic"] or wants_readouts(style):
         frames = readout_frames(beatmap, window, fps, band_levels(data.main, data.freqs))
@@ -494,11 +505,12 @@ def render_reactive(
     cancel: Callable[[], bool] | None = None,
     workers: int | None = None,
     seed: int = 0,
+    title: str = "",
 ) -> list[ReactiveClip]:
     """Draw and encode every enabled reactive layer for `window` into
     `out_dir/<layer>.mkv`; returns the clips in overlay order."""
     fps = int(style["fps"])
-    layers, n = build_layers(audio, window, size, style, beatmap, seed)
+    layers, n = build_layers(audio, window, size, style, beatmap, seed, title)
     if not layers:
         return []
     workers = default_workers() if workers is None else workers

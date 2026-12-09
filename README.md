@@ -141,7 +141,8 @@ Everything is optional. Only include what differs from the defaults.
 
 | Key | Default | Notes |
 |---|---|---|
-| `preset` | `datahud` | `datahud` (the default look) or `vgm`. Retired names (`clean`, `punchy`, `balanced`, `auto`) fall back to `datahud` with a warning |
+| `look` | `photo` | `photo`: your images under the data HUD. `sampler`: a hardware-style board where the data is the picture (LED readouts, pitch table, event log, spectrum screen, pads, knobs, a waveform scrubber) and the art is a footer thumbnail. The `sampler` preset sets it with an orange LED accent |
+| `preset` | `datahud` | `datahud` (the default look), `vgm`, or `sampler`. Retired names (`clean`, `punchy`, `balanced`, `auto`) fall back to `datahud` with a warning |
 | `beats_per_cut` | `8` | Base interval; drops cut at half, intros and breakdowns at double |
 | `crossfade` | `0.35` | Seconds; clamped to 40% of the shortest segment |
 | `fade_in` | `0.4` | Seconds of fade from black + audio fade-in at the start; `0` = off |
@@ -215,6 +216,7 @@ Bundled under `vp/assets/fonts/` (all SIL OFL, licenses included):
 - **Instrument Serif** — editorial contrast
 - **Anton** — condensed impact
 - **JetBrains Mono** — SemiBold monospace (`mono`); the data readouts always use it
+- **DSEG7 Classic** — Bold seven-segment digits for the sampler look's LED readouts
 
 `clean` falls back to system Arial/DejaVu. Set `title_font` to a path to override the
 dropdown for a specific track.

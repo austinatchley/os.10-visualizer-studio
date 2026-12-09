@@ -748,6 +748,12 @@ export interface components {
              */
             texture_blend: "multiply" | "overlay" | "screen" | "softlight";
             /**
+             * Look
+             * @default photo
+             * @enum {string}
+             */
+            look: "photo" | "sampler";
+            /**
              * Fit
              * @default cover
              * @enum {string}

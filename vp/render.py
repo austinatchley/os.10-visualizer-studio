@@ -17,7 +17,7 @@ from PIL import Image
 from .aspects import ASPECTS, Aspect
 from .clips import playable
 from .fonts import style_faces
-from .hud import VgmConfig, build_hud, build_vgm_overlay
+from .hud import VgmConfig, build_hud, build_vgm_overlay, meta_line
 from .plan import (
     VIDEO,
     HookWindow,
@@ -36,6 +36,7 @@ from .reactive import (
     wants_reactive,
 )
 from .readouts import ReadoutPainter, wants_readouts
+from .sampler import draw_board
 from .schematic import draw_linework, seed_for
 from .schematic import generate as generate_schematic
 from .status import invalidate, record, render_fingerprint
@@ -218,7 +219,7 @@ def window_for(track: Track, beatmap: dict, aspect: Aspect) -> tuple[float, floa
 class RenderAssets:
     """Prepared overlay PNGs for one render (see `prepare_assets`)."""
 
-    hud: Path
+    hud: Path | None  # None: no HUD overlay (the sampler look draws its own text)
     texture: Path | None = None  # already cover-cropped to the output size
     schematic: Path | None = None  # static circuit linework, full frame (#83)
     reactive: tuple[ReactiveClip, ...] = ()  # per-frame layers, bottom first (#81, #82)
@@ -226,6 +227,8 @@ class RenderAssets:
     # only those is lossless and skips the empty middle of the frame (#108).
     # Empty: overlay `hud` full-frame.
     hud_bands: tuple[tuple[Path, int], ...] = ()
+    # The sampler look's static board (#136): it replaces the photo footage.
+    board: Path | None = None
 
 
 FOOTAGE = "footage"  # label of the footage stage's output, and of the compositor's input
@@ -327,10 +330,24 @@ def prepare_assets(
     aspect: Aspect,
     tmp: Path,
     textures_dir: str | Path = DEFAULT_TEXTURES_DIR,
+    beatmap: dict | None = None,
 ) -> RenderAssets:
-    """Write the HUD (with VGM overlay) and texture PNGs into `tmp`."""
+    """Write the HUD (with VGM overlay) and texture PNGs into `tmp`, or the
+    sampler look's board (which needs `beatmap`)."""
     style = track.style
     width, height = size
+    if style.get("look") == "sampler":
+        board = tmp / "board.png"
+        draw_board(
+            size,
+            style,
+            beatmap or {},
+            track.title,
+            meta_line(track.artist, track.handle),
+            track.images[0] if track.images else None,
+            seed_for(track.id),
+        ).save(board)
+        return RenderAssets(None, board=board)
     font_face, meta_face = style_faces(style)
     hud_aspect = Aspect(aspect.key, width, height, aspect.label, aspect.kind)
     vgm_cfg = VgmConfig.from_style(style)
@@ -511,23 +528,15 @@ def _grade_filters(style: dict) -> list[str]:
     return finish
 
 
-def build_graph(
-    track: Track,
-    plan: Plan,
-    beatmap: dict,
-    size: tuple[int, int],
-    assets: RenderAssets,
-    preview: bool = False,
-) -> RenderGraph:
-    """Pure: inputs + filtergraph for a plan. No file I/O and no subprocesses, so
-    the graph can be snapshot-tested without ffmpeg (issue #47)."""
+def _photo_footage(
+    track: Track, plan: Plan, beatmap: dict, size: tuple[int, int], assets: RenderAssets
+) -> tuple[list[str], str]:
+    """The photo look's footage stage: (inputs, filter ending in [footage])."""
     style = track.style
     fps = int(style["fps"])
-    window_start, window_end = plan.window
+    window_start = plan.window[0]
     duration = plan.duration
     segments = plan.segments
-
-    width, height = size
 
     # Footage stage inputs: one image or video clip per segment, then the texture
     # and the schematic linework stills. Compositor inputs: the piped footage (0),
@@ -547,25 +556,6 @@ def build_graph(
     if assets.schematic:
         sch_idx, index = index, index + 1
         footage_inputs += _still_input(assets.schematic, fps, duration)
-
-    inputs = ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}"]
-    inputs += ["-r", str(fps), "-i", "pipe:0"]
-    index = 1
-    audio_idx = None
-    if not preview:
-        audio_idx, index = index, index + 1
-        inputs += ["-i", str(track.audio)]
-    hud_layers = assets.hud_bands or ((assets.hud, 0),)
-    hud_idx: list[int] = []
-    for path, _y in hud_layers:
-        hud_idx.append(index)
-        index += 1
-        inputs += _still_input(path, fps, duration)
-    re_idx: list[int] = []
-    for clip in assets.reactive:
-        re_idx.append(index)
-        index += 1
-        inputs += ["-i", str(clip.path)]
 
     # --- Footage stage: segments, crossfades, texture, grade, linework. ---
     parts = [
@@ -601,6 +591,53 @@ def build_graph(
         prev = "vs"
     parts.append(f"[{prev}]format=rgb24[{FOOTAGE}]")
     footage_filter = ";".join(parts)
+    return footage_inputs, footage_filter
+
+
+def build_graph(
+    track: Track,
+    plan: Plan,
+    beatmap: dict,
+    size: tuple[int, int],
+    assets: RenderAssets,
+    preview: bool = False,
+) -> RenderGraph:
+    """Pure: inputs + filtergraph for a plan. No file I/O and no subprocesses, so
+    the graph can be snapshot-tested without ffmpeg (issue #47)."""
+    style = track.style
+    fps = int(style["fps"])
+    window_start, window_end = plan.window
+    duration = plan.duration
+
+    width, height = size
+
+    # Footage stage: the photo look's segments, or the sampler look's still board.
+    if assets.board is not None:
+        footage_inputs = _still_input(assets.board, fps, duration)
+        footage_filter = f"[0:v]format=rgb24[{FOOTAGE}]"
+    else:
+        footage_inputs, footage_filter = _photo_footage(track, plan, beatmap, size, assets)
+
+    # Compositor inputs: the piped footage (0), audio, HUD, reactive clips. Every
+    # input adds exactly one "-i", so indices follow an explicit counter.
+    inputs = ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}"]
+    inputs += ["-r", str(fps), "-i", "pipe:0"]
+    index = 1
+    audio_idx = None
+    if not preview:
+        audio_idx, index = index, index + 1
+        inputs += ["-i", str(track.audio)]
+    hud_layers = assets.hud_bands or (((assets.hud, 0),) if assets.hud else ())
+    hud_idx: list[int] = []
+    for path, _y in hud_layers:
+        hud_idx.append(index)
+        index += 1
+        inputs += _still_input(path, fps, duration)
+    re_idx: list[int] = []
+    for clip in assets.reactive:
+        re_idx.append(index)
+        index += 1
+        inputs += ["-i", str(clip.path)]
 
     # --- Compositing stage: reactive layers, HUD, fades, audio. ---
     # The pipe carries frames, not timestamps; restore the timebase the footage
@@ -831,7 +868,7 @@ def render(
 
     tmp = Path(tempfile.mkdtemp(prefix="vp-"))
     try:
-        assets = prepare_assets(track, size, aspect, tmp, textures_dir)
+        assets = prepare_assets(track, size, aspect, tmp, textures_dir, beatmap)
         encode_progress = progress
         if wants_reactive(track.style):
             # Two passes: draw the reactive layers (first 40% of progress), then
@@ -852,6 +889,7 @@ def render(
                     overlay_progress,
                     cancel,
                     seed=seed_for(track.id),
+                    title=track.title,
                 )
             except ReactiveCancelled:
                 raise RenderCancelled("render cancelled") from None

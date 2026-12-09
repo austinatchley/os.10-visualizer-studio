@@ -47,6 +47,10 @@ def _file_identity(path: Path | None) -> list | None:
 
 
 def _font_files(style: dict) -> list[Path | None]:
+    if style.get("look") == "sampler":
+        from .sampler import LABEL_FONT, SEGMENT_FONT, TEXT_FONT
+
+        return [SEGMENT_FONT.path, LABEL_FONT.path, TEXT_FONT.path]
     title, meta = style_faces(style)
     faces = [title.path, meta.path]
     if style["watermark"]:
@@ -66,10 +70,11 @@ def render_fingerprint(
 ) -> str:
     """Stable sha256 of everything that determines a render's output."""
     style = track.style
-    if style["fit"] == DEFAULT_STYLE["fit"]:
-        # `fit` arrived in #115; leaving the default out keeps every existing
-        # render's fingerprint (and its sidecar) valid.
-        style = {k: v for k, v in style.items() if k != "fit"}
+    # `fit` (#115) and `look` (#136) arrived after renders existed; leaving their
+    # defaults out keeps every existing render's fingerprint (and sidecar) valid.
+    style = {
+        k: v for k, v in style.items() if k not in ("fit", "look") or v != DEFAULT_STYLE[k]
+    }
     payload = {
         "render_version": RENDER_VERSION,
         "vp_version": __version__,

@@ -620,3 +620,8 @@ os.10-visualizer-studio/
 - **Post-M5 — Edit polish:** render speed part 2 (#108), clip in-points and speed
   ramps (#109), and section detection (#11: every arrangement change is a cut, pace
   follows the section label).
+- **Post-M5 — Sampler look (#136):** a second look beside the photo one, inspired by
+  instrument-display visualizers where the data is the picture: a hardware/electronics
+  board (sampler-style LED readouts, pitch table, event log, spectrum screen, pads and
+  knobs, a waveform scrubber) with the art as a footer thumbnail. `style.look`;
+  everything that moves is data.

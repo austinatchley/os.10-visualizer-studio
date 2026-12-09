@@ -125,12 +125,21 @@ def _cases():
     yield "fit-contain", {"fit": "contain"}, "vertical", False, {}
     yield "fit-contain-clips", {"fit": "contain"}, "horizontal", False, {"clips": True}
     yield "preview-clips", {}, "vertical", True, {"clips": True}
+    # The sampler look (#136): a still board replaces the footage, no HUD overlay.
+    yield "sampler", {"preset": "sampler"}, "vertical", False, {"sampler": True}
+    yield "preview-sampler", {"preset": "sampler"}, "square", True, {"sampler": True}
 
 
 CASES = {name: rest for name, *rest in _cases()}
 
 
 def _clips(extra: dict, size: tuple[int, int]) -> tuple[ReactiveClip, ...]:
+    if extra.get("sampler"):
+        names = ("header", "pitch", "log", "spectrum", "pads", "knobs", "footer")
+        return tuple(
+            ReactiveClip(Path(f"/tmp/vp/sampler_{n}.mkv"), 60, 50 + 120 * i)
+            for i, n in enumerate(names)
+        )
     if not extra.get("reactive"):
         return ()
     clips = [ReactiveClip(Path("/tmp/vp/spectrum.mkv"), 65, 749)]
@@ -149,6 +158,12 @@ def _commands(style, aspect_key, preview, extra) -> list[list[str]]:
     window = (0.0, 60.0) if aspect.kind == "horizontal" else (8.0, 53.0)
     plan = plan_for(track, BEATMAP, window, preview)
     size = output_size(aspect, preview)
+    if extra.get("sampler"):
+        assets = RenderAssets(None, board=Path("/tmp/vp/board.png"), reactive=_clips(extra, size))
+        graph = build_graph(track, plan, BEATMAP, size, assets, preview)
+        return build_commands(
+            graph, int(track.style["fps"]), plan.duration, Path("/out/x.mp4"), preview
+        )
     assets = RenderAssets(
         hud=Path("/tmp/vp/hud.png"),
         texture=Path("/tmp/vp/texture.png") if extra.get("texture") else None,
