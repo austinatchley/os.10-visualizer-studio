@@ -25,7 +25,7 @@ from .fonts import READOUT_FONT, resolve_face, style_faces
 from .readouts import wants_readouts
 from .textures import DEFAULT_TEXTURES_DIR, resolve_texture
 
-RENDER_VERSION = 9  # 9: #108 planar-RGB overlays, bilinear layers, x264 faster
+RENDER_VERSION = 10  # 10: #140 sampler player layout, eased knobs; 9: #108 planar-RGB overlays
 SIDECAR_SUFFIX = ".vp.json"
 
 
@@ -80,7 +80,9 @@ def render_fingerprint(
         "window": [round(float(window[0]), 4), round(float(window[1]), 4)],
         "preview": bool(preview),
         "style": style,
-        "hud": [track.title, track.artist, track.handle],
+        # `album` (#140) joins only when set, so older fingerprints stay valid.
+        "hud": [track.title, track.artist, track.handle]
+        + ([track.album] if getattr(track, "album", None) else []),
         "cuts": (track.overrides or {}).get("cuts"),
         "beatmap": beatmap,
         "inputs": {

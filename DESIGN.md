@@ -623,5 +623,6 @@ os.10-visualizer-studio/
 - **Post-M5 — Sampler look (#136):** a second look beside the photo one, inspired by
   instrument-display visualizers where the data is the picture: a hardware/electronics
   board (sampler-style LED readouts, pitch table, event log, spectrum screen, pads and
-  knobs, a waveform scrubber) with the art as a footer thumbnail. `style.look`;
+  knobs, a waveform scrubber). #140 makes the top the player (art, title, artist,
+  album, scrubber) and eases the knobs. `style.look`;
   everything that moves is data.

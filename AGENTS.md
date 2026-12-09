@@ -77,9 +77,11 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   scrubber (a still overview drawn by Pillow, with a moving playhead) is not that.
 - **Looks (#136).** `style.look` is `photo` (the default: images under the data HUD) or
   `sampler` (preset `sampler`): `vp/sampler.py` draws a static board (panel modules,
-  PCB traces, unlit LED segments, the now-playing footer) that replaces the footage
+  PCB traces, unlit LED segments, the art and now-playing modules) that replaces the footage
   stage, plus its own reactive layers (LED readouts, pitch table, event log, spectrum
-  screen, pads and knobs, waveform scrubber). No HUD overlay, cuts, or punches. Board
+  screen, pads and knobs, the waveform scrubber in the now-playing module). The top of
+  the board is the player (art, title/artist/album, scrubber); the rest is hardware
+  dressing (#140). No HUD overlay, cuts, or punches. Board
   and layers share one `SamplerLayout` per orientation, so lit elements land on their
   unlit twins. `look` enters the fingerprint only when it isn't `photo`, and the photo
   look's graphs must not change. Most photo-look style keys do nothing in the sampler.

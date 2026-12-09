@@ -74,7 +74,7 @@ def test_modules_fit_the_frame_without_overlap(size):
 
 @pytest.mark.parametrize("size", SIZES)
 def test_board_draws_at_every_size(size):
-    img = sampler.draw_board(size, _style(), BEATMAP, "Demo", "artist", None, seed=3)
+    img = sampler.draw_board(size, _style(), BEATMAP, "Demo", ["artist", "album"], None, seed=3)
     assert img.mode == "RGB" and img.size == size
 
 
@@ -82,8 +82,8 @@ def test_board_is_deterministic(tmp_path):
     image = tmp_path / "art.png"
     Image.new("RGB", (40, 30), (200, 40, 40)).save(image)
     size = (270, 480)
-    a = sampler.draw_board(size, _style(), BEATMAP, "Demo", None, image, seed=5)
-    b = sampler.draw_board(size, _style(), BEATMAP, "Demo", None, image, seed=5)
+    a = sampler.draw_board(size, _style(), BEATMAP, "Demo", [], image, seed=5)
+    b = sampler.draw_board(size, _style(), BEATMAP, "Demo", [], image, seed=5)
     assert a.tobytes() == b.tobytes()
 
 
@@ -91,7 +91,7 @@ def test_board_is_deterministic(tmp_path):
 def test_layers_draw_box_sized_rgba_inside_the_frame(size):
     layers, n = _layers(size)
     names = [layer.name for layer in layers]
-    assert names[0] == "sampler_header" and names[-1] == "sampler_footer"
+    assert names[0] == "sampler_header" and names[-1] == "sampler_now"
     assert len(set(names)) == len(names)
     for layer in layers:
         box = layer.box
@@ -210,3 +210,34 @@ def test_sampler_preview_renders(tmp_path):
         check=True,
     ).stdout.strip()
     assert out == "{},{}".format(*output_size(ASPECTS["vertical"], preview=True))
+
+
+def test_ease_smooths_a_jittery_band():
+    rng = np.random.default_rng(0)
+    raw = rng.random((300, 4))
+    eased = sampler.ease(raw, 30, sampler.KNOB_ATTACK_S, sampler.KNOB_RELEASE_S)
+    assert eased.shape == raw.shape
+    assert np.abs(np.diff(eased, axis=0)).mean() < np.abs(np.diff(raw, axis=0)).mean() / 4
+    step = np.r_[np.zeros(30), np.ones(60)][:, None]
+    up = sampler.ease(step, 30, sampler.KNOB_ATTACK_S, sampler.KNOB_RELEASE_S)[:, 0]
+    assert up[30] < 0.2 and up[-1] > 0.9  # eases in, still arrives
+
+
+@pytest.mark.parametrize("size", [(1080, 1920), (1080, 1080), (1920, 1080)])
+def test_the_player_sits_at_the_top(size):
+    layout = sampler.sampler_layout(size)
+    art, now = layout.modules["art"], layout.modules["now"]
+    assert art.y < layout.modules["spectrum"].y + layout.modules["spectrum"].h // 2
+    parts = sampler.now_parts(layout)
+    c = layout.content("now")
+    for b in (parts.text, parts.scrub):
+        assert c.x <= b.x and b.x1 <= c.x1 and c.y <= b.y and b.y1 <= c.y1
+    assert parts.text.y1 <= parts.scrub.y
+    assert now.w > 0
+
+
+def test_wide_knob_strip_is_one_row():
+    layout = sampler.sampler_layout((1080, 1920))
+    spots = sampler.knob_spots(layout)
+    assert len({cy for _, cy, *_ in spots}) == 1
+    assert all(anchor == "lm" for *_, anchor in spots)
