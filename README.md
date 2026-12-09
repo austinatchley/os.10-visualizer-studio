@@ -100,6 +100,7 @@ Everything is optional. Only include what differs from the defaults.
   "title": "Midnight Drive",
   "artist": "AUSTIN",
   "handle": "@austinatchley",
+  "album": "night drives",
   "audio": "audio.wav",
   "images": ["images/01.jpg", "images/02.jpg", "images/03.jpg"],
   "style": {
@@ -141,7 +142,7 @@ Everything is optional. Only include what differs from the defaults.
 
 | Key | Default | Notes |
 |---|---|---|
-| `look` | `photo` | `photo`: your images under the data HUD. `sampler`: a hardware-style board where the data is the picture (LED readouts, pitch table, event log, spectrum screen, pads, knobs, a waveform scrubber) and the art is a footer thumbnail. The `sampler` preset sets it with an orange LED accent |
+| `look` | `photo` | `photo`: your images under the data HUD. `sampler`: a hardware-style board where the data is the picture (LED readouts, pitch table, event log, spectrum screen, pads, knobs, a waveform scrubber). The top is the player: the art, then the title, artist and `album`, the scrubber and the time. The `sampler` preset sets it with an orange LED accent |
 | `preset` | `datahud` | `datahud` (the default look), `vgm`, or `sampler`. Retired names (`clean`, `punchy`, `balanced`, `auto`) fall back to `datahud` with a warning |
 | `beats_per_cut` | `8` | Base interval; drops cut at half, intros and breakdowns at double |
 | `crossfade` | `0.35` | Seconds; clamped to 40% of the shortest segment |

@@ -343,7 +343,7 @@ def prepare_assets(
             style,
             beatmap or {},
             track.title,
-            meta_line(track.artist, track.handle),
+            [meta_line(track.artist, track.handle) or "", track.album or ""],
             track.images[0] if track.images else None,
             seed_for(track.id),
         ).save(board)

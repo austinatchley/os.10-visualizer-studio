@@ -2,7 +2,7 @@
 
 `style["look"] == "sampler"` swaps the photo footage for a static *board* drawn
 once per render (`draw_board`: panel modules, PCB traces, unlit LED segments,
-the now-playing footer) and the photo look's reactive layers for the sampler's
+the art and now-playing modules) and the photo look's reactive layers for the sampler's
 own (`build_layers`): lit readouts, the pitch table, the event log, the spectrum
 screen, pads and knobs, and the waveform scrubber.
 
@@ -28,7 +28,15 @@ from .fonts import FONT_DIR, FONT_FACES, FontFace, load_font
 from .music import NOTE_NAMES
 from .readouts import beat_state
 from .schematic import draw_linework, generate
-from .spectrum import BANDS, NotePeaks, SpectrumFrames, _frame_power, ballistics, band_levels
+from .spectrum import (
+    BANDS,
+    NotePeaks,
+    SpectrumFrames,
+    _coef,
+    _frame_power,
+    ballistics,
+    band_levels,
+)
 
 SEGMENT_FONT = FontFace("segment", "DSEG7 Classic Bold", FONT_DIR / "DSEG7Classic-Bold.ttf")
 LABEL_FONT = FONT_FACES["silkscreen"]
@@ -50,33 +58,39 @@ PAD_OFF = (31, 31, 29)
 PAD_EDGE = (62, 62, 58)
 
 # Module rectangles as fractions of the frame (x0, y0, x1, y1), per orientation.
-# A module left out of a layout is not drawn at that aspect.
+# A module left out of a layout is not drawn at that aspect. The top is the
+# player (#140): the art, then what's playing and where in the track, like a
+# sampler's screen. The bottom is hardware dressing and easter eggs.
 PORTRAIT = {
     "header": (0.06, 0.026, 0.94, 0.13),
-    "pitch": (0.06, 0.146, 0.5, 0.365),
-    "log": (0.528, 0.146, 0.94, 0.365),
-    "spectrum": (0.06, 0.38, 0.94, 0.65),
-    "pads": (0.06, 0.667, 0.648, 0.854),
-    "ctrl": (0.676, 0.667, 0.94, 0.854),
-    "footer": (0.06, 0.87, 0.94, 0.974),
+    "art": (0.06, 0.146, 0.512, 0.40),
+    "now": (0.54, 0.146, 0.94, 0.40),
+    "spectrum": (0.06, 0.415, 0.94, 0.645),
+    "ctrl": (0.06, 0.66, 0.62, 0.75),
+    "log": (0.64, 0.66, 0.94, 0.75),
+    "pitch": (0.06, 0.765, 0.5, 0.974),
+    "pads": (0.528, 0.765, 0.94, 0.974),
 }
 SQUARE = {
-    "header": (0.05, 0.04, 0.95, 0.19),
-    "spectrum": (0.05, 0.21, 0.64, 0.74),
-    "pitch": (0.66, 0.21, 0.95, 0.74),
-    "footer": (0.05, 0.76, 0.64, 0.96),
+    "header": (0.05, 0.04, 0.95, 0.17),
+    "art": (0.05, 0.19, 0.33, 0.47),
+    "now": (0.35, 0.19, 0.95, 0.47),
+    "spectrum": (0.05, 0.49, 0.64, 0.96),
+    "pitch": (0.66, 0.49, 0.95, 0.74),
     "pads": (0.66, 0.76, 0.95, 0.96),
 }
 LANDSCAPE = {
-    "header": (0.03, 0.04, 0.97, 0.215),
-    "pitch": (0.03, 0.235, 0.27, 0.58),
-    "log": (0.03, 0.60, 0.27, 0.80),
-    "spectrum": (0.29, 0.235, 0.71, 0.80),
-    "pads": (0.73, 0.235, 0.97, 0.62),
-    "ctrl": (0.73, 0.64, 0.97, 0.80),
-    "footer": (0.03, 0.82, 0.97, 0.96),
+    "header": (0.03, 0.04, 0.97, 0.20),
+    "art": (0.03, 0.22, 0.27, 0.647),
+    "now": (0.03, 0.665, 0.27, 0.96),
+    "spectrum": (0.29, 0.22, 0.71, 0.80),
+    "ctrl": (0.29, 0.82, 0.71, 0.96),
+    "pitch": (0.73, 0.22, 0.97, 0.52),
+    "pads": (0.73, 0.54, 0.97, 0.80),
+    "log": (0.73, 0.82, 0.97, 0.96),
 }
 LABELS = {
+    "now": "NOW PLAYING",
     "pitch": "PITCH",
     "log": "EVENT LOG",
     "spectrum": "SPECTRUM",
@@ -92,6 +106,10 @@ CHROMA_RANGE_DB = 30.0  # chroma loudness scale below the window's loud ceiling
 PADS = 16
 LOG_EVERY_BARS = 8  # the log notes every 8th bar
 SS = 2  # spectrum screen supersampling
+# Knobs move like hand-turned controls (#140): they ease toward their band level
+# far slower than the analyzer's 20 ms / 120 ms, so a single hit barely nudges them.
+KNOB_ATTACK_S = 0.35
+KNOB_RELEASE_S = 0.9
 
 
 @dataclass(frozen=True)
@@ -241,7 +259,8 @@ def pitch_grid(layout: SamplerLayout) -> PitchGrid:
     label_w = round(layout.label_size * 2.8)
     cols = max(4, (c.w - label_w + step - cell) // step)
     rows = [round(c.y + i * row_h + (row_h - cell) / 2) for i in range(12)]
-    return PitchGrid(rows, round(row_h), c.x, c.x + label_w, cell, step, cols, layout.label_size)
+    label = max(4, min(layout.label_size, round(row_h * 0.72)))  # short rows: smaller notes
+    return PitchGrid(rows, round(row_h), c.x, c.x + label_w, cell, step, cols, label)
 
 
 def spectrum_plot(layout: SamplerLayout) -> tuple[Box, Box]:
@@ -266,78 +285,63 @@ def pad_boxes(layout: SamplerLayout) -> list[Box]:
     return out
 
 
-def knob_spots(layout: SamplerLayout) -> list[tuple[int, int, int, tuple[int, int]]]:
-    """(cx, cy, r, label xy) for each band knob: two per row, or one row when wide."""
+def knob_spots(layout: SamplerLayout) -> list[tuple[int, int, int, tuple[int, int], str]]:
+    """(cx, cy, r, label xy, label anchor) per band knob. A wide strip puts the
+    knobs in one row with each label beside its knob; otherwise two per row,
+    labels below."""
     c = layout.content("ctrl")
-    label_h = round(layout.label_size * 1.8)
-    per_row = len(BANDS) if c.w > c.h * 2.2 else 2
-    rows = math.ceil(len(BANDS) / per_row)
-    cw, ch = c.w / per_row, c.h / rows
-    r = max(3, round(min(cw, ch - label_h) * 0.36))
     out = []
+    if c.w > c.h * 2.2:
+        cw = c.w / len(BANDS)
+        r = max(3, round(min(c.h * 0.44, cw * 0.24)))
+        cy = c.y + c.h // 2
+        for i in range(len(BANDS)):
+            cx = round(c.x + cw * i + r + cw * 0.08)
+            out.append((cx, cy, r, (cx + r + round(r * 0.55), cy), "lm"))
+        return out
+    label_h = round(layout.label_size * 1.8)
+    cw, ch = c.w / 2, c.h / 2
+    r = max(3, round(min(cw, ch - label_h) * 0.36))
     for i in range(len(BANDS)):
-        row, col = divmod(i, per_row)
+        row, col = divmod(i, 2)
         cx = round(c.x + cw * (col + 0.5))
         cy = round(c.y + ch * row + (ch - label_h) / 2)
-        out.append((cx, cy, r, (cx, cy + r + round(label_h * 0.35))))
+        out.append((cx, cy, r, (cx, cy + r + round(label_h * 0.35)), "mt"))
     return out
 
 
 @dataclass(frozen=True)
-class FooterParts:
+class NowParts:
+    """The now-playing module: a text area (title, artist, album) over the
+    scrubber and the time. Text-independent, so the board and the layer agree."""
+
+    text: Box
     scrub: Box
-    thumb: Box
-    title_xy: tuple[int, int]
-    title_w: int
-    title_h: int
+    bars: list[Box]
     time: Readout
     total_xy: tuple[int, int]
-    bars: list[Box]
 
 
-def footer_parts(layout: SamplerLayout, total: str) -> FooterParts:
-    """Stacked (the scrubber above the now-playing row), or one row when the
-    footer is a wide strip (16:9): art and title, the scrubber, then the time."""
-    c = layout.content("footer")
-    wide = c.w > c.h * 8
-    side = c.h if wide else c.h - round(c.h * 0.3) - round(c.h * 0.1)
-    thumb = Box(c.x, c.y1 - side, side, side)
-    digit_size = _text_fit(SEGMENT_FONT, "88:88", c.w * (0.1 if wide else 0.25), side * 0.42)
-    total_w = round(load_font(LABEL_FONT, layout.label_size).getlength(total))
+def now_parts(layout: SamplerLayout) -> NowParts:
+    c = layout.content("now")
+    ls = layout.label_size
+    digit_size = _text_fit(SEGMENT_FONT, "88:88", c.w * 0.42, c.h * 0.13)
+    base = c.y1 - max(1, round(c.h * 0.01))
     digit_w = round(load_font(SEGMENT_FONT, digit_size).getlength("88:88"))
-    base = thumb.y + round(side * (0.7 if wide else 0.62))
-    digits_x = c.x1 - total_w - round(layout.label_size * 0.6) - digit_w
-    time = Readout("", "88:88", (0, 0), (digits_x, base), digit_size)
-    title_x = thumb.x1 + round(side * 0.25)
-    if wide:
-        title_room = round(c.w * 0.2)
-        scrub_x = title_x + title_room + layout.pad
-        scrub_h = round(c.h * 0.5)
-        scrub = Box(
-            scrub_x, c.y + (c.h - scrub_h) // 2, digits_x - 2 * layout.pad - scrub_x, scrub_h
-        )
-        title_y = thumb.y + round(side * 0.08)
-    else:
-        scrub = Box(c.x, c.y, c.w, round(c.h * 0.3))
-        title_room = digits_x - title_x - layout.pad
-        title_y = thumb.y
-    pitch = max(3, round(layout.unit * 0.0095))
+    time = Readout("", "88:88", (0, 0), (c.x, base), digit_size)
+    total_xy = (c.x + digit_w + round(ls * 0.8), base - round(ls * 1.1))
+    scrub_h = max(4, round(c.h * 0.3))
+    scrub_y = base - round(digit_size * 1.05) - round(layout.pad * 0.8) - scrub_h
+    scrub = Box(c.x, scrub_y, c.w, scrub_h)
+    text = Box(c.x, c.y, c.w, max(1, scrub_y - layout.pad - c.y))
+    pitch = max(3, round(layout.unit * 0.0075))
     n = max(8, scrub.w // pitch)
     bar_w = scrub.w / n
     bars = [
         Box(round(scrub.x + i * bar_w), scrub.y, max(1, round(bar_w * 0.6)), scrub.h)
         for i in range(n)
     ]
-    return FooterParts(
-        scrub,
-        thumb,
-        (title_x, title_y),
-        title_room,
-        side,
-        time,
-        (c.x1 - total_w, base - round(layout.label_size * 0.9)),
-        bars,
-    )
+    return NowParts(text, scrub, bars, time, total_xy)
 
 
 def scrub_levels(beatmap: dict, n: int) -> np.ndarray:
@@ -461,14 +465,47 @@ def _module(draw: ImageDraw.ImageDraw, layout: SamplerLayout, name: str, fonts: 
         )
 
 
-def _thumbnail(path: Path | None, side: int) -> Image.Image | None:
-    if path is None or side < 4:
-        return None
-    try:
-        with Image.open(path) as im:
-            return ImageOps.fit(im.convert("RGB"), (side, side), Image.Resampling.LANCZOS)
-    except OSError:
-        return None
+def _draw_art(img: Image.Image, draw: ImageDraw.ImageDraw, layout: SamplerLayout, image) -> None:
+    """The album art module: the cover, cropped to fill the module's inside."""
+    box = layout.modules["art"].inset(*(round(layout.pad * 0.6),) * 4)
+    art = None
+    if image is not None and box.w > 4 and box.h > 4:
+        try:
+            with Image.open(image) as im:
+                art = ImageOps.fit(im.convert("RGB"), (box.w, box.h), Image.Resampling.LANCZOS)
+        except OSError:
+            art = None
+    if art is not None:
+        img.paste(art, (box.x, box.y))
+    else:
+        draw.rectangle(box.rect, fill=SCREEN)
+    draw.rectangle(box.rect, outline=PAD_EDGE, width=max(1, layout.unit // 540))
+
+
+def _draw_now_text(draw, layout: SamplerLayout, box: Box, title: str, lines: list[str], fonts):
+    """Title (the largest that fits), then the artist and album lines. The
+    whole stack scales down to stay inside `box` at small sizes (previews)."""
+    ls = layout.label_size
+    if lines and box.w > box.h * 2.5:  # a wide, short panel: one meta line, more title
+        lines = ["  //  ".join(lines)]
+    sizes = [ls * 1.35, ls * 1.1][: len(lines)]
+    text = (title or "").upper()
+    below = sum(sz * 1.7 for sz in sizes)
+    room = max(ls, box.h - below)
+    size = max(ls * 1.2, min(room * 0.75, _text_fit(TEXT_FONT, text or "X", box.w, room)))
+    k = min(1.0, box.h / (size * 1.4 + below))
+    size = max(3, min(round(size * k), _text_fit(TEXT_FONT, text or "X", box.w, box.h)))
+    draw.text((box.x, box.y), text, font=fonts.get(TEXT_FONT, size), fill=WHITE)
+    y = box.y + round(size * 1.4)
+    for i, (line, sz) in enumerate(zip(lines, sizes, strict=False)):
+        line = line.upper()
+        sz = max(3, min(round(sz * k), round(size * 0.7), _text_fit(LABEL_FONT, line, box.w, sz)))
+        if y + sz > box.y1:
+            break
+        draw.text(
+            (box.x, y), line.upper(), font=fonts.get(LABEL_FONT, sz), fill=SILK if i == 0 else DIM
+        )
+        y += round(sz * 1.7)
 
 
 def key_label(beatmap: dict) -> str:
@@ -482,11 +519,12 @@ def draw_board(
     style: dict,
     beatmap: dict,
     title: str,
-    meta: str | None,
+    lines: list[str],
     image: Path | None,
     seed: int = 0,
 ) -> Image.Image:
-    """The static board (RGB, full frame): everything that never lights up."""
+    """The static board (RGB, full frame): everything that never lights up.
+    `lines` go under the title in the now-playing module (artist, then album)."""
     layout = sampler_layout(size)
     accent = parse_color(style["accent_color"])
     dim_led = led_dim(accent)
@@ -563,34 +601,26 @@ def draw_board(
             draw.text((b.x + b.h // 8, b.y + b.h // 10), f"{k + 1:02d}", font=num, fill=DIM)
 
     if "ctrl" in layout.modules:
-        for (cx, cy, r, (lx, ly)), (name, _, _) in zip(knob_spots(layout), BANDS, strict=True):
+        spots = zip(knob_spots(layout), BANDS, strict=True)
+        for (cx, cy, r, (lx, ly), anchor), (name, _, _) in spots:
             ring = r + max(2, r // 4)
             width = max(1, r // 8)
             draw.arc(
                 (cx - ring, cy - ring, cx + ring, cy + ring), 135, 405, fill=PANEL_EDGE, width=width
             )
             draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(34, 34, 32), outline=(72, 72, 66))
-            draw.text((lx, ly), name, font=label_font, fill=SILK, anchor="mt")
+            draw.text((lx, ly), name, font=label_font, fill=SILK, anchor=anchor)
 
+    if "art" in layout.modules:
+        _draw_art(img, draw, layout, image)
     total = "/ " + clock(float(beatmap.get("duration") or 0.0))
-    f = footer_parts(layout, total)
+    f = now_parts(layout)
     levels = scrub_levels(beatmap, len(f.bars))
     for b, v in zip(f.bars, levels, strict=True):
         h = max(1, round(b.h * (0.12 + 0.88 * v)))
         top = b.y + (b.h - h) // 2
         draw.rectangle((b.x, top, b.x1 - 1, top + h - 1), fill=DIM)
-    thumb = _thumbnail(image, f.thumb.w)
-    if thumb is not None:
-        img.paste(thumb, (f.thumb.x, f.thumb.y))
-    draw.rectangle(f.thumb.rect, outline=PAD_EDGE, width=max(1, layout.unit // 540))
-    title_text = (title or "").upper()
-    title_size = min(
-        round(f.title_h * 0.42), _text_fit(TEXT_FONT, title_text or "X", f.title_w, f.title_h)
-    )
-    draw.text(f.title_xy, title_text, font=fonts.get(TEXT_FONT, title_size), fill=WHITE)
-    if meta:
-        meta_y = f.title_xy[1] + round(f.title_h * 0.62)
-        draw.text((f.title_xy[0], meta_y), meta.upper(), font=label_font, fill=DIM)
+    _draw_now_text(draw, layout, f.text, title, [line for line in lines if line], fonts)
     draw.text(
         f.time.origin,
         f.time.ghost,
@@ -643,6 +673,19 @@ def pad_levels(main: np.ndarray) -> np.ndarray:
     return np.clip((levels - floor) / np.maximum(ceil - floor, 0.1), 0.0, 1.0).astype(np.float32)
 
 
+def ease(levels: np.ndarray, fps: int, attack_s: float, release_s: float) -> np.ndarray:
+    """One-pole smoothing per column with separate rise and fall times (seconds)."""
+    out = np.empty_like(levels)
+    if len(levels) == 0:
+        return out
+    up, down = _coef(attack_s, fps), _coef(release_s, fps)
+    y = levels[0].astype(np.float64)
+    for k, x in enumerate(levels):
+        y = y + np.where(x > y, up, down) * (x - y)
+        out[k] = y
+    return out
+
+
 def log_events(beatmap: dict, title: str) -> list[tuple[float, str]]:
     """The event log's lines with their times, in order."""
     events: list[tuple[float, str]] = [(0.0, f"LOAD {(title or 'TRACK').upper()}"[:22])]
@@ -693,7 +736,7 @@ def sampler_frames(
         flash,
         chroma_frames(samples, fps, n, sr, lead),
         pad_levels(data.main),
-        band_levels(data.main, data.freqs),
+        ease(band_levels(data.main, data.freqs), fps, KNOB_ATTACK_S, KNOB_RELEASE_S),
     )
 
 
@@ -785,7 +828,7 @@ class LogLayer(_Layer):
         self.frames = frames
         self.events = log_events(beatmap, title)
         self.times = [t for t, _ in self.events]
-        self.text_size = max(5, round(layout.label_size * 1.45))
+        self.text_size = max(5, round(layout.label_size * 1.15))
         self.line_h = round(self.text_size * 1.55)
         self.rows = max(1, self.box.h // self.line_h)
 
@@ -945,7 +988,7 @@ class KnobsLayer(_Layer):
     def __init__(self, layout: SamplerLayout, frames: SamplerFrames, accent):
         super().__init__(layout.content("ctrl"), accent)
         self.frames = frames
-        self.spots = [(cx - self.box.x, cy - self.box.y, r) for cx, cy, r, _ in knob_spots(layout)]
+        self.spots = [(cx - self.box.x, cy - self.box.y, r) for cx, cy, r, *_ in knob_spots(layout)]
 
     def frame(self, k: int) -> Image.Image:
         img = self.canvas()
@@ -967,15 +1010,16 @@ class KnobsLayer(_Layer):
         return img
 
 
-class FooterLayer(_Layer):
-    name = "sampler_footer"
+class NowLayer(_Layer):
+    """The now-playing module's moving parts: played bars, playhead, the time."""
+
+    name = "sampler_now"
 
     def __init__(self, layout: SamplerLayout, frames: SamplerFrames, accent, beatmap):
-        super().__init__(layout.content("footer"), accent)
+        super().__init__(layout.content("now"), accent)
         self.frames = frames
-        duration = float(beatmap.get("duration") or 0.0)
-        self.duration = max(duration, 1e-6)
-        parts = footer_parts(layout, "/ " + clock(duration))
+        self.duration = max(float(beatmap.get("duration") or 0.0), 1e-6)
+        parts = now_parts(layout)
         self.bars = [self.box.local(b) for b in parts.bars]
         self.levels = scrub_levels(beatmap, len(self.bars))
         self.scrub = self.box.local(parts.scrub)
@@ -1035,5 +1079,5 @@ def build_layers(
         layers.append(PadsLayer(layout, frames, accent))
     if "ctrl" in layout.modules:
         layers.append(KnobsLayer(layout, frames, accent))
-    layers.append(FooterLayer(layout, frames, accent, beatmap))
+    layers.append(NowLayer(layout, frames, accent, beatmap))
     return layers

@@ -52,6 +52,7 @@ class Track:
     images: list[Path]
     artist: str | None = None
     handle: str | None = None
+    album: str | None = None  # shown by the sampler look's now-playing module (#140)
     style: dict = field(default_factory=dict)
     hook: dict = field(default_factory=dict)
     overrides: dict = field(default_factory=dict)
@@ -264,6 +265,7 @@ def load_track(root: Path, overrides: dict | None = None) -> Track:
         images=images,
         artist=manifest.get("artist"),
         handle=manifest.get("handle"),
+        album=manifest.get("album"),
         style=style,
         hook=hook,
         overrides=resolved_overrides,
