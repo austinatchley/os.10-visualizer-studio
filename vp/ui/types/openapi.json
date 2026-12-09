@@ -2065,6 +2065,15 @@
             "title": "Texture Blend",
             "default": "multiply"
           },
+          "look": {
+            "type": "string",
+            "enum": [
+              "photo",
+              "sampler"
+            ],
+            "title": "Look",
+            "default": "photo"
+          },
           "fit": {
             "type": "string",
             "enum": [

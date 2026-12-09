@@ -73,7 +73,16 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   still accepts custom image files.
 - **Retired style keys.** `config.RETIRED_STYLE_KEYS` lists removed keys (`waveform`).
   A `track.json` that still sets one loads with a warning and the key is dropped; never
-  reintroduce `showwaves` (it crashed ffmpeg) or the scrolling strip.
+  reintroduce `showwaves` (it crashed ffmpeg) or the scrolling strip. The sampler look's
+  scrubber (a still overview drawn by Pillow, with a moving playhead) is not that.
+- **Looks (#136).** `style.look` is `photo` (the default: images under the data HUD) or
+  `sampler` (preset `sampler`): `vp/sampler.py` draws a static board (panel modules,
+  PCB traces, unlit LED segments, the now-playing footer) that replaces the footage
+  stage, plus its own reactive layers (LED readouts, pitch table, event log, spectrum
+  screen, pads and knobs, waveform scrubber). No HUD overlay, cuts, or punches. Board
+  and layers share one `SamplerLayout` per orientation, so lit elements land on their
+  unlit twins. `look` enters the fingerprint only when it isn't `photo`, and the photo
+  look's graphs must not change. Most photo-look style keys do nothing in the sampler.
 - **Track identity.** `Track.id` is the folder name: output dir, output filenames, studio
   routes, and jobs all key on it. Titles are display-only; never derive paths from them.
 - **Idempotency.** `vp/status.py` fingerprints every render input (style, HUD text,

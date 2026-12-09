@@ -24,6 +24,7 @@ RETIRED_PRESETS = {"clean", "punchy", "balanced", "auto"}
 
 DEFAULT_STYLE = {
     "preset": DEFAULT_PRESET,
+    "look": "photo",
     "beats_per_cut": 8,
     "crossfade": 0.35,
     "fade_in": 0.4,
@@ -217,6 +218,12 @@ STYLE_FIELDS: dict[str, dict] = {
         "choices": sorted(TEXTURE_BLENDS),
         "help": "Texture blend mode",
     },
+    "look": {
+        "type": "choice",
+        "choices": ["photo", "sampler"],
+        "help": "photo: your images with the data HUD on top; sampler: a hardware-style "
+        "board where the data is the picture and the art is a footer thumbnail (#136)",
+    },
     "fit": {
         "type": "choice",
         "choices": ["cover", "contain"],
@@ -368,6 +375,7 @@ STUDIO_LAYOUT: list[dict] = [
         "title": "Look",
         "advanced": False,
         "fields": [
+            ("look", "Look"),
             ("fit", "Image fit"),
             ("grade", "Grade"),
             ("texture", "Texture"),
