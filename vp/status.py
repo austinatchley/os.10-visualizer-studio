@@ -72,9 +72,7 @@ def render_fingerprint(
     style = track.style
     # `fit` (#115) and `look` (#136) arrived after renders existed; leaving their
     # defaults out keeps every existing render's fingerprint (and sidecar) valid.
-    style = {
-        k: v for k, v in style.items() if k not in ("fit", "look") or v != DEFAULT_STYLE[k]
-    }
+    style = {k: v for k, v in style.items() if k not in ("fit", "look") or v != DEFAULT_STYLE[k]}
     payload = {
         "render_version": RENDER_VERSION,
         "vp_version": __version__,
