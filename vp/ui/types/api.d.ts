@@ -510,6 +510,8 @@ export interface components {
              * @enum {string}
              */
             timeline_mode: "auto" | "manual";
+            /** Art Accent */
+            art_accent?: string | null;
         };
         /** MetadataPayload */
         MetadataPayload: {
@@ -844,6 +846,11 @@ export interface components {
              * @default #d9708f
              */
             accent_color: string;
+            /**
+             * Accent From Art
+             * @default false
+             */
+            accent_from_art: boolean;
             /**
              * Show Clock
              * @default true

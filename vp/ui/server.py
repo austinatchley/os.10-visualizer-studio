@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..analyze import load_beatmap
+from ..artcolor import art_accent
 from ..aspects import ASPECTS
 from ..clips import clip_error
 from ..config import (
@@ -251,6 +252,7 @@ def _media_state(track) -> dict:
         "clips": [p.name for p in track.clips],
         "timeline": [item(p) for p in track.media],
         "timeline_mode": "manual" if read_manifest(track.root).get("timeline") else "auto",
+        "art_accent": art_accent(track.images[0]) if track.images else None,
     }
 
 

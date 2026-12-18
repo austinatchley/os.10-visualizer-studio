@@ -20,6 +20,7 @@ import os
 from pathlib import Path
 
 from . import __version__
+from .artcolor import apply_art_accent
 from .config import DEFAULT_STYLE
 from .fonts import READOUT_FONT, resolve_face, style_faces
 from .readouts import wants_readouts
@@ -69,10 +70,13 @@ def render_fingerprint(
     textures_dir: str | Path = DEFAULT_TEXTURES_DIR,
 ) -> str:
     """Stable sha256 of everything that determines a render's output."""
-    style = track.style
-    # `fit` (#115) and `look` (#136) arrived after renders existed; leaving their
-    # defaults out keeps every existing render's fingerprint (and sidecar) valid.
-    style = {k: v for k, v in style.items() if k not in ("fit", "look") or v != DEFAULT_STYLE[k]}
+    style = apply_art_accent(track).style
+    # `fit` (#115), `look` (#136) and `accent_from_art` (#148) arrived after renders
+    # existed; leaving their defaults out keeps every existing render's fingerprint
+    # (and sidecar) valid. With `accent_from_art` on, the art's color is in
+    # `accent_color` (as `render` draws it), so the fingerprint follows the art.
+    late = ("fit", "look", "accent_from_art")
+    style = {k: v for k, v in style.items() if k not in late or v != DEFAULT_STYLE[k]}
     payload = {
         "render_version": RENDER_VERSION,
         "vp_version": __version__,

@@ -63,6 +63,7 @@ DEFAULT_STYLE = {
     "spectrum_y": 1.0,
     "backplate": 0.6,
     "accent_color": "#d9708f",
+    "accent_from_art": False,
     "show_clock": True,
     "show_tempo": True,
     "show_beats": True,
@@ -310,6 +311,10 @@ STYLE_FIELDS: dict[str, dict] = {
         "type": "color",
         "help": "Accent color for reactive layers (#rrggbb)",
     },
+    "accent_from_art": {
+        "type": "bool",
+        "help": "Take the accent from the album art (first image); neutral art keeps accent_color",
+    },
     "show_clock": {"type": "bool", "help": "Readout: elapsed / total track time"},
     "show_tempo": {"type": "bool", "help": "Readout: BPM and detected musical key"},
     "show_beats": {"type": "bool", "help": "Readout: beat-in-bar indicator, downbeat in accent"},
@@ -369,6 +374,7 @@ STUDIO_LAYOUT: list[dict] = [
             ("show_meters", "Band meters"),
             ("show_notes", "Note callouts"),
             ("accent_color", "Accent color"),
+            ("accent_from_art", "Match art color"),
         ],
     },
     {
@@ -452,6 +458,7 @@ LOOK_STYLE_KEYS: dict[str, frozenset[str]] = {
             "preset",
             "look",
             "accent_color",
+            "accent_from_art",
             "show_notes",  # the spectrum screen's note callouts
             "fade_in",
             "fade_out",

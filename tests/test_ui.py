@@ -1145,3 +1145,20 @@ def test_deleting_a_clip_drops_its_options(client, clip_bytes):
     assert _manifest(client)["clip_options"] == {"clips/d.mp4": {"speed": 2}}
     client.request("DELETE", "/api/tracks/demo_track/clips", json={"names": ["d.mp4"]})
     assert "clip_options" not in _manifest(client)
+
+
+def test_media_state_carries_the_art_accent(client):
+    """The studio's picker shows the color Match art color takes (#148): null for
+    neutral art, the first image's accent otherwise, and it follows the art."""
+    from PIL import Image
+
+    from vp.artcolor import art_accent
+
+    assert client.get("/api/tracks/demo_track").json()["media"]["art_accent"] is None  # black
+    first = Path(client.app.state.root) / "demo_track" / "images" / "01.jpg"
+    Image.new("RGB", (64, 64), (30, 90, 220)).save(first)
+    st = first.stat()
+    os.utime(first, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+    media = client.get("/api/tracks/demo_track/media").json()
+    assert media["art_accent"] == art_accent(first) is not None
+    assert client.get("/api/tracks/demo_track").json()["media"] == media

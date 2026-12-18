@@ -1532,6 +1532,17 @@
               "manual"
             ],
             "title": "Timeline Mode"
+          },
+          "art_accent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art Accent"
           }
         },
         "type": "object",
@@ -2228,6 +2239,11 @@
             "type": "string",
             "title": "Accent Color",
             "default": "#d9708f"
+          },
+          "accent_from_art": {
+            "type": "boolean",
+            "title": "Accent From Art",
+            "default": false
           },
           "show_clock": {
             "type": "boolean",

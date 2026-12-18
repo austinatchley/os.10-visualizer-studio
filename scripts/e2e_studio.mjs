@@ -96,6 +96,18 @@ try {
   // The sampler hides the controls it doesn't read (#143); their values stay.
   check((await page.locator('.control[data-key="beats_per_cut"]').count()) === 0, "sampler hides photo-only controls");
   check((await page.locator('.control[data-key="accent_color"]').count()) === 1, "sampler keeps its own controls");
+  // The sampler matches the art (#148): the picker shows the art's color, locked.
+  const picker = page.locator('.control[data-key="accent_color"] input');
+  const artAccent = (await j(`/api/tracks/${id}`)).media.art_accent;
+  check(/^#[0-9a-f]{6}$/.test(artAccent || ""), "media state carries the art's accent");
+  check((await picker.isDisabled()) && (await picker.inputValue()) === artAccent, "picker shows the art color, locked");
+  const matchArt = page.locator('.control[data-key="accent_from_art"] input');
+  await matchArt.uncheck();
+  await idle();
+  check(!(await picker.isDisabled()) && (await picker.inputValue()) === "#ff5c1c", "unticking unlocks the preset accent");
+  await matchArt.check();
+  await idle();
+  check(await picker.isDisabled(), "ticking locks it again");
   await presetSelect.selectOption("datahud");
   await sleep(1600);
   await idle();
