@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from .artcolor import apply_art_accent
 from .aspects import ASPECTS, Aspect
 from .clips import playable
 from .fonts import style_faces
@@ -857,6 +858,7 @@ def render(
     `progress`, when given, is called with ``(percent 0-100, stage)`` as encoding
     progresses; `cancel`, when given, is polled and raises `RenderCancelled` early.
     Both are optional and change nothing when omitted."""
+    track = apply_art_accent(track)  # #148: before the fingerprint, which then covers it
     if window is None:
         window = window_for(track, beatmap, aspect)
     fingerprint = render_fingerprint(

@@ -1028,7 +1028,6 @@
           "clips": {
             "items": {
               "type": "string",
-              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -1046,7 +1045,6 @@
           "images": {
             "items": {
               "type": "string",
-              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -1070,7 +1068,6 @@
             "anyOf": [
               {
                 "type": "string",
-                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -1082,7 +1079,6 @@
           "images": {
             "items": {
               "type": "string",
-              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -2228,6 +2224,11 @@
             "type": "string",
             "title": "Accent Color",
             "default": "#d9708f"
+          },
+          "accent_from_art": {
+            "type": "boolean",
+            "title": "Accent From Art",
+            "default": false
           },
           "show_clock": {
             "type": "boolean",

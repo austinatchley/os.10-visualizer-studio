@@ -845,6 +845,11 @@ export interface components {
              */
             accent_color: string;
             /**
+             * Accent From Art
+             * @default false
+             */
+            accent_from_art: boolean;
+            /**
              * Show Clock
              * @default true
              */
