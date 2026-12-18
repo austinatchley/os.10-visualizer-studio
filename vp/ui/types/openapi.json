@@ -1528,6 +1528,17 @@
               "manual"
             ],
             "title": "Timeline Mode"
+          },
+          "art_accent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art Accent"
           }
         },
         "type": "object",

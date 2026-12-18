@@ -142,7 +142,7 @@ Everything is optional. Only include what differs from the defaults.
 
 | Key | Default | Notes |
 |---|---|---|
-| `look` | `photo` | `photo`: your images under the data HUD. `sampler`: a hardware-style board where the data is the picture (LED readouts, pitch table, event log, spectrum screen, pads, knobs, a waveform scrubber). The top is the player: the art, then the title, artist and `album`, the scrubber and the time. The `sampler` preset sets it with an orange LED accent |
+| `look` | `photo` | `photo`: your images under the data HUD. `sampler`: a hardware-style board where the data is the picture (LED readouts, pitch table, event log, spectrum screen, pads, knobs, a waveform scrubber). The top is the player: the art, then the title, artist and `album`, the scrubber and the time. The `sampler` preset sets it, with the LEDs matched to the art (`accent_from_art`; orange for black-and-white art) |
 | `preset` | `datahud` | `datahud` (the default look), `vgm`, or `sampler`. Retired names (`clean`, `punchy`, `balanced`, `auto`) fall back to `datahud` with a warning |
 | `beats_per_cut` | `8` | Base interval; drops cut at half, intros and breakdowns at double |
 | `crossfade` | `0.35` | Seconds; clamped to 40% of the shortest segment |
@@ -181,7 +181,7 @@ Everything is optional. Only include what differs from the defaults.
 | `spectrum_y` | `1.0` | Plot vertical position: `0` top, `0.5` centered, `1` on the bottom edge |
 | `backplate` | `0.6` | Soft dark plate behind the reactive layers so they read on bright images (`0–1`); `0` = off |
 | `accent_color` | `#d9708f` | Accent for reactive layers (`#rrggbb`); the studio shows a color picker |
-| `accent_from_art` | `false` | Take the accent from the album art (the first image) instead: its dominant colored hue, brightened to glow on the dark panels. Neutral art (black and white, gray) keeps `accent_color`. CLI `--accent-from-art`; studio **Match art color** |
+| `accent_from_art` | `false` | Take the accent from the album art (the first image) instead: its dominant colored hue, brightened to glow on the dark panels. Neutral art (black and white, gray) keeps `accent_color`. On in the `sampler` preset. CLI `--accent-from-art` / `--no-accent-from-art`; studio **Match art color**, where the accent picker then shows the art's color, locked |
 | `show_clock` | `true` | Readout: track position / total (`01:35 / 02:36`) |
 | `show_tempo` | `true` | Readout: BPM and detected key (`99  C# MIN`) |
 | `show_beats` | `true` | Readout: four beat-in-bar cells; the downbeat lights in the accent color |

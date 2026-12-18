@@ -103,19 +103,32 @@ export class StylePanel extends StudioElement {
           (o) => html`<option value=${o.path} ?selected=${o.path === current}>${o.label}</option>`,
         )}</select>`);
       }
-      case "path":
-      case "text":
       case "color": {
+        // Match art color (#148) overrides the accent: show the art's color,
+        // locked. Neutral art has none, so the picker stays live as the fallback.
+        const art = store.current?.media.art_accent;
+        if (key === "accent_color" && store.model.accent_from_art) {
+          if (art) {
+            return card(html`${head("from art")}<div class="row"><input type="color" disabled .value=${art}
+              title="Matched to the album art. Untick Match art color to pick your own."></div>`);
+          }
+          return card(html`${head("art is neutral")}<div class="row"><input type="color" .value=${String(value || "#ffffff")}
+            title="The art has no color to match, so the render uses this one." @input=${on((el) => el.value)}></div>`);
+        }
+        // Bind the model (not the snapshot, as text does): the picker always
+        // reports #rrggbb, and coming back from the art color must show any edit.
+        const out = this._touched.has(key) ? show(value) : "";
+        return card(html`${head(out)}<div class="row"><input type="color" .value=${String(value || "#ffffff")}
+          @input=${on((el) => el.value)}></div>`);
+      }
+      case "path":
+      case "text": {
         // These show their value in the header only once edited, and bind the
         // loaded value so normalizing an edit (trim) never rewrites the input.
         const out = this._touched.has(key) ? show(value) : "";
         const loaded = this._loaded[key];
-        const input =
-          spec.type === "color"
-            ? html`<input type="color" .value=${String(loaded || "#ffffff")} @input=${on((el) => el.value)}>`
-            : html`<input type="text" placeholder=${spec.type === "path" ? "null = off / system default" : "null = off"} .value=${String(loaded || "")}
-                @input=${on((el) => (spec.type === "path" ? el.value.trim() : el.value) || null)}>`;
-        return card(html`${head(out)}<div class="row">${input}</div>`);
+        return card(html`${head(out)}<div class="row"><input type="text" placeholder=${spec.type === "path" ? "null = off / system default" : "null = off"} .value=${String(loaded || "")}
+          @input=${on((el) => (spec.type === "path" ? el.value.trim() : el.value) || null)}></div>`);
       }
       default:
         return nothing;

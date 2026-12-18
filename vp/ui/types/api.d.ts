@@ -510,6 +510,8 @@ export interface components {
              * @enum {string}
              */
             timeline_mode: "auto" | "manual";
+            /** Art Accent */
+            art_accent?: string | null;
         };
         /** MetadataPayload */
         MetadataPayload: {

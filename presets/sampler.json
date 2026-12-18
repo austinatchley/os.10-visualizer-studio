@@ -1,4 +1,5 @@
 {
   "look": "sampler",
-  "accent_color": "#ff5c1c"
+  "accent_color": "#ff5c1c",
+  "accent_from_art": true
 }

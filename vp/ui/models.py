@@ -193,6 +193,9 @@ class MediaState(BaseModel):
     clips: list[str]
     timeline: list[MediaItem]
     timeline_mode: Literal["auto", "manual"]
+    # The accent `style.accent_from_art` takes from the first image (#148); null
+    # when the art is neutral (the render keeps `accent_color`).
+    art_accent: str | None = None
 
 
 class TrackDetail(BaseModel):
