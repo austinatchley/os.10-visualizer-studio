@@ -17,7 +17,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.27", "ruff==0.17.5"]
 ui = [
-    "fastapi>=0.110",
+    # The committed openapi.json depends on the FastAPI version that wrote it
+    # (0.165 omits `format: binary` on uploads); keep local envs on CI's.
+    "fastapi>=0.168",
     "uvicorn>=0.29",
     "python-multipart>=0.0.9",
 ]
