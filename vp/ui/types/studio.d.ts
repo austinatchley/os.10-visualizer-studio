@@ -18,6 +18,7 @@ type TrackDetail = Schemas["TrackDetail"];
 type ImagesAdded = Schemas["ImagesAdded"];
 type ImagesRemoved = Schemas["ImagesRemoved"];
 type ImageOrder = Schemas["ImageOrder"];
+type Hook = Schemas["Hook"];
 type MetadataResult = Schemas["MetadataResult"];
 type StyleSaveResult = Schemas["StyleSaveResult"];
 type PreviewResult = Schemas["PreviewResult"];

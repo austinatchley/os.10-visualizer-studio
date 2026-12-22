@@ -1,6 +1,7 @@
 // @ts-check
 // Style editing and the three-aspect preview: autosave, reset, debounced renders.
 import { ApiError, api, trackUrl } from "./api.js";
+import { loadPost } from "./post.js";
 import { store } from "./store.js";
 import { fail, setBusy, setStatus, toast } from "./ui.js";
 
@@ -51,6 +52,31 @@ export async function preview() {
     fail(err);
   } finally {
     if (seq === previewSeq) setBusy(false); // a newer preview is still rendering
+  }
+}
+
+/**
+ * Set what 9:16 and 1:1 cover: the whole track or the auto-picked hook (#151).
+ * @param {"full" | "auto"} mode
+ */
+export async function setHookMode(mode) {
+  const track = store.current;
+  if (!track) return;
+  try {
+    /** @type {Hook} */
+    const hook = await api(trackUrl(track.id, "hook"), {
+      method: "PUT",
+      body: JSON.stringify({ mode }),
+    });
+    track.hook = hook;
+    if (store.current !== track) return;
+    store.changed();
+    schedulePreview();
+    loadPost(false); // the kit lists the exports this window names
+    setStatus("autosaved");
+  } catch (err) {
+    store.changed(); // put the control back
+    fail(err);
   }
 }
 

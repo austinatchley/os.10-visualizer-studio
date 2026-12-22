@@ -66,6 +66,8 @@ from .models import (
     BootData,
     CreatedTrack,
     DeletedTrack,
+    Hook,
+    HookPayload,
     ImageNamesPayload,
     ImageOrder,
     ImagesAdded,
@@ -765,6 +767,18 @@ def create_app(
             "album": updated.album,
             "handle": updated.handle,
         }
+
+    @app.put("/api/tracks/{track_id}/hook", response_model=Hook)
+    def save_hook(track_id: str, payload: HookPayload):
+        track = _find_track(root, track_id)
+        if track.hook["mode"] == "manual":
+            raise HTTPException(
+                status_code=400, detail="track.json sets an exact window; edit it there"
+            )
+        manifest = read_manifest(track.root)
+        manifest["hook"] = {**(manifest.get("hook") or {}), "mode": payload.mode}
+        write_manifest(track.root, manifest)
+        return load_track(track.root).hook
 
     @app.get("/api/tracks/{track_id}/post", response_model=PostKit)
     def post_kit(track_id: str):

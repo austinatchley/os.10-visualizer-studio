@@ -5,7 +5,7 @@
 **Visualizer studio by os.10.** Turn a beat plus a few stills into beat-synced visualizers from the command line:
 
 - **16:9** full-track visualizer for YouTube
-- **9:16** and **1:1** short hooks for Reels / Shorts / feed
+- **9:16** and **1:1** for Reels / Shorts / feed: the full track, or a short hook window
 - Section-aware cuts: a cut on every intro/build/drop/breakdown change, holding through
   quiet parts and cutting faster on drops (`vp inspect` shows the sections)
 - Batch a whole folder of beats, deterministically
@@ -118,7 +118,7 @@ Everything is optional. Only include what differs from the defaults.
     "line_spacing": 1.12
   },
   "hook": {
-    "mode": "auto",
+    "mode": "full",
     "target": 45.0,
     "start": null,
     "end": null,
@@ -276,16 +276,19 @@ what a segment shows.
 
 ### Hook
 
-Vertical and square exports are short excerpts; horizontal is always the full track.
+Every export is the full track by default. A hook makes the vertical and square exports
+a short window instead; horizontal is always the full track.
 
-- `mode: "auto"` picks a 30–60s high-energy window (default target 45s).
-- `mode: "full"` disables trimming (vertical/square become full-length).
+- `mode: "full"` (default) renders the whole track.
+- `mode: "auto"` (or `--hook auto`, or the studio's **9:16 / 1:1 length** menu) picks a
+  30–60s high-energy window (`target`, default 45s).
 - `start`/`end` (or `overrides.hook`, or `--hook START-END`) force an exact window.
 - Tracks shorter than the target render full-length; their filenames omit `_hook`.
-- `count` (1–3, default 1; or `--hooks N`) renders the top N auto windows per short
-  aspect, best first, as `_hook1`, `_hook2`, ... Windows overlap by at most 25%;
+- `count` (1–3, default 1; or `--hooks N`) renders the top N auto windows for 9:16 and
+  1:1, best first, as `_hook1`, `_hook2`, ... Windows overlap by at most 25%;
   a track too short for N such windows renders fewer. Hook 1 is the same window
-  whatever the count. `vp inspect` lists every window with its score.
+  whatever the count. `--hooks N`, or a `count` above 1 with no `mode`, implies `auto`;
+  `--hooks` with `--hook full` is an error. `vp inspect` lists every window with its score.
 
 ### Overrides
 
@@ -329,8 +332,8 @@ Common options for `inspect`, `render`, and `batch`:
 --aspect vertical|horizontal|square|all   (default: all)
 --out DIR                                 output root (default: out/)
 --handle @name
---hook auto|full|START-END
---hooks N                                 auto hook windows per short aspect (1-3)
+--hook full|auto|START-END                9:16 and 1:1 length (default full)
+--hooks N                                 top N auto hook windows (1-3)
 --bpm N  --tempo-multiplier 0.5|1|2
 ```
 
@@ -352,8 +355,8 @@ style keys get a flag automatically.
 ```
 
 `render` additionally accepts `--variant-jobs N` (default 1) to render aspects
-concurrently — useful for `--aspect all`, where the 16:9 full render is the long pole and
-the short hooks can run alongside it.
+concurrently — useful for `--aspect all`, where the 16:9 render is the long pole and
+the others can run alongside it.
 
 Renders are idempotent: each output gets a `<name>.mp4.vp.json` sidecar recording a
 fingerprint of everything that shaped it (resolved style and preset, title/artist/handle,
@@ -411,7 +414,7 @@ cancelled first.
 Full renders run as background **jobs** with live progress (streamed from ffmpeg), an
 up-to-date skip that matches the CLI's idempotency exactly, per-job cancel for queued and
 running renders, and in-browser playback of finished videos. **Export** queues all three
-aspects (9:16 and 1:1 hooks first, then the full 16:9); exports run one at a time.
+aspects (9:16 and 1:1 first, then 16:9); exports run one at a time.
 
 The **Post** panel below Export edits the posting kit's `post` templates (title,
 description, hashtags; they autosave to `track.json`), shows the filled-in title and
@@ -447,8 +450,8 @@ double-clickable `os.10.vs.app` (macOS) or `os.10.vs.exe` folder app (Windows), 
 ```
 out/<id>/
   <id>_16x9.mp4        # full track
-  <id>_9x16_hook.mp4   # 30–60s excerpt
-  <id>_1x1_hook.mp4    # 30–60s excerpt
+  <id>_9x16.mp4        # full track (<id>_9x16_hook.mp4 with a hook window)
+  <id>_1x1.mp4         # full track (<id>_1x1_hook.mp4 with a hook window)
 ```
 
 Next to them is the posting kit (#53), refreshed by every `vp render`/`vp batch` run
@@ -456,8 +459,8 @@ and every studio export:
 
 ```
   <id>_16x9.jpg        # 1280x720 YouTube thumbnail
-  <id>_9x16_hook.jpg   # 1080x1920 cover; one .jpg per rendered .mp4
-  <id>_1x1_hook.jpg    # 1080x1080 cover
+  <id>_9x16.jpg        # 1080x1920 cover; one .jpg per rendered .mp4
+  <id>_1x1.jpg         # 1080x1080 cover
   <id>_post.txt        # title, description, hashtags: ready to paste
   <id>_post.json       # the same, plus each video's file, thumbnail, and window
 ```
@@ -466,11 +469,10 @@ Thumbnails are frames grabbed from the finished video (the loudest beat clear of
 crossfade or fade), so they show the whole look. They are JPEG because YouTube caps
 custom thumbnails at 2 MB. A thumbnail is redone only when its video is newer.
 
-With `hook.count` > 1 the short exports are numbered best first:
+A hook window adds `_hook` to the name. With `hook.count` > 1 the short exports are numbered best first:
 `<id>_9x16_hook1.mp4`, `<id>_9x16_hook2.mp4`, ... (same for `1x1`).
 
-If a track is shorter than the hook target, vertical/square render full-length as
-`<id>_9x16.mp4` / `<id>_1x1.mp4`. `<id>` is the track's folder name, so two tracks with
+A track shorter than the hook target renders full-length, without the suffix. `<id>` is the track's folder name, so two tracks with
 the same title never collide and renaming a title keeps its outputs. A custom `--out`
 nests by id: `<out>/<id>/...`.
 
@@ -482,8 +484,8 @@ nests by id: `<out>/<id>/...`.
 | Target | Video | Notes |
 |---|---|---|
 | `youtube` | `<id>_16x9.mp4` | category Music, custom thumbnail (`<id>_16x9.jpg`) |
-| `shorts` | `<id>_9x16_hook.mp4` (hook 1) | YouTube makes a vertical video of 3 min or less a Short |
-| `instagram` | `<id>_9x16_hook.mp4` (hook 1) | a Reel shared to feed; the cover is the kit's thumbnail frame |
+| `shorts` | `<id>_9x16.mp4`, or hook 1 | YouTube makes a vertical video of 3 min or less a Short |
+| `instagram` | `<id>_9x16.mp4`, or hook 1 | a Reel shared to feed; the cover is the kit's thumbnail frame |
 
 ```bash
 vp publish tracks/foo --dry-run            # show what would be posted; no network
@@ -491,6 +493,10 @@ vp publish tracks/foo                      # YouTube + Shorts, private
 vp publish tracks/foo --public             # public, and Instagram too
 vp publish tracks/foo --to instagram --public
 ```
+
+**Length limits.** Shorts take up to 3 minutes; Reels up to 15 minutes and 300 MB. If a
+video is over, `vp publish` stops before uploading anything. Render a hook window
+(`vp render TRACK --aspect vertical --hook auto`) or leave that target out with `--to`.
 
 **Private first.** YouTube uploads are private unless you pass `--public`. Instagram has no
 private posts, so it is skipped unless you pass `--public`. Check the private uploads in
@@ -541,7 +547,7 @@ Page**.
    account (`--page NAME` if several Pages have one). The app secret is not stored.
 
 Instagram limits API posting to 100 posts a day. Reels must be 3 s to 15 min and
-under 300 MB, which the hooks are.
+under 300 MB.
 
 ## How the edit is made
 
@@ -578,15 +584,16 @@ branch/commit/PR flow and checklist. Issue and PR templates live in `.github/`.
 - **Tempo detected half/double** — pass `--bpm` or set `overrides.bpm`; alternatively
   `overrides.tempo_multiplier: 0.5|2`.
 - **No font found** — set `style.title_font` or pass `--title-font /path/to/font.ttf`.
-- **Hook not applied** — the track may be shorter than the target, or `hook.mode` is
-  `full`. Check `vp inspect`.
+- **Hook not applied** — `hook.mode` is `full` unless you ask for `auto`, or the track is
+  shorter than the target. Check `vp inspect`.
 - **Desktop app says it needs ffmpeg** — `brew install ffmpeg`, or set `VP_FFMPEG_DIR`
   to a folder that holds `ffmpeg` and `ffprobe`; then reopen the app.
 - **Renders too slow** — with the default look a full 16:9 render takes about 2× the
   track length on 4 cores (#97, #108: about 17% less than the 2.4× before #108). The
   reactive layers are drawn first; the rest is the two-process ffmpeg pass. The render is CPU-bound, so
   more cores help directly. `--supersample 1` is faster but slightly softer. Use
-  `--variant-jobs 2-3` to overlap the short hooks with the 16:9 full render.
+  `--variant-jobs 2-3` to overlap the 9:16 and 1:1 renders with 16:9, or `--hook auto` for
+  short ones.
 
 ## Status
 

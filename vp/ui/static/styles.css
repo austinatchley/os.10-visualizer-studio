@@ -234,6 +234,22 @@
 
   .preview-label { font-size: 0.85rem; color: var(--dim); }
 
+  .hook-mode {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+    font-size: 0.85rem;
+    color: var(--dim);
+  }
+  .hook-mode select {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.4rem 0.5rem;
+  }
+
   .preview-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

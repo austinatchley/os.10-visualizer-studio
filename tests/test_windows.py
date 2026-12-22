@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from vp.aspects import HORIZONTAL, SQUARE, VERTICAL
+from vp.config import resolve_hook
 from vp.render import window_for
 from vp.track import Track
 
@@ -42,6 +43,13 @@ def test_vertical_and_square_share_hook():
     track = make_track(auto_hook())
     assert window_for(track, beatmap, VERTICAL) == window_for(track, beatmap, SQUARE)
     assert window_for(track, beatmap, VERTICAL) != (0.0, 90.0)
+
+
+def test_every_aspect_is_full_by_default():
+    beatmap = make_beatmap()
+    track = make_track(resolve_hook())
+    for aspect in (VERTICAL, SQUARE, HORIZONTAL):
+        assert window_for(track, beatmap, aspect) == (0.0, 90.0)
 
 
 def test_horizontal_is_always_full():

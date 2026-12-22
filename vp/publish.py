@@ -29,6 +29,10 @@ RENDER_HINT = {
     "16x9": "vp render TRACK --aspect horizontal",
     "9x16": "vp render TRACK --aspect vertical",
 }
+# What each platform accepts, in seconds and bytes. Past 3 minutes YouTube posts an
+# ordinary video, not a Short; Instagram's API rejects the Reel.
+MAX_SECONDS = {"shorts": 180.0, "instagram": 900.0}
+MAX_BYTES = {"instagram": 300_000_000}
 
 
 @dataclass(frozen=True)
@@ -38,6 +42,7 @@ class Job:
     thumbnail: Path | None
     thumb_offset_ms: int | None
     fingerprint: str
+    seconds: float
 
 
 def kit_path(out_dir: Path, track_id: str) -> Path:
@@ -67,7 +72,7 @@ def _fingerprint(video: Path) -> str:
 
 
 def _pick(kit: dict, aspect: str) -> dict | None:
-    """The full-length video for 16:9; hook 1 (or the only hook) otherwise."""
+    """The aspect's full-length video if the kit has one, else hook 1."""
     videos = [v for v in kit["videos"] if v["aspect"] == aspect]
     return min(videos, key=lambda v: v["hook"] or 0, default=None)
 
@@ -92,9 +97,29 @@ def plan_jobs(kit: dict, out_dir: Path, targets: list[str]) -> list[Job]:
                 thumbnail=thumb if thumb and thumb.is_file() else None,
                 thumb_offset_ms=offset,
                 fingerprint=_fingerprint(path),
+                seconds=float(video["end"]) - float(video["start"]),
             )
         )
     return jobs
+
+
+def check_limits(jobs: list[Job], track_id: str) -> None:
+    """Refuse a video its platform won't take, before anything is uploaded (#151)."""
+    for job in jobs:
+        problem = None
+        limit = MAX_SECONDS.get(job.target)
+        if limit is not None and job.seconds > limit + 0.05:  # a rounded window is fine
+            problem = f"is {job.seconds:.0f} s long; the limit is {limit:.0f} s"
+        cap = MAX_BYTES.get(job.target)
+        size = job.video.stat().st_size
+        if problem is None and cap is not None and size > cap:
+            problem = f"is {size / 1e6:.0f} MB; the limit is {cap / 1e6:.0f} MB"
+        if problem:
+            raise ValueError(
+                f"{job.target}: {job.video.name} {problem}. Nothing was posted. Render a short "
+                f"window (vp render {track_id} --aspect vertical --hook auto), or leave "
+                f"{job.target} out with --to"
+            )
 
 
 def load_ledger(out_dir: Path, track_id: str) -> list[dict]:
@@ -149,6 +174,7 @@ def run(
             log("  skip instagram: Instagram has no private posts; pass --public to post")
         else:
             pending.append(job)
+    check_limits(pending, track_id)
 
     if dry_run:
         made = []

@@ -132,14 +132,38 @@ def test_unknown_track_style_key_raises():
         resolve_style({"nope": 1})
 
 
-def test_hook_defaults_to_auto():
+def test_hook_defaults_to_full():
     hook = resolve_hook()
-    assert hook["mode"] == "auto"
+    assert hook["mode"] == "full"  # hook windows are opt-in (#151)
     assert hook["target"] == 45.0
 
 
 def test_hook_full_mode():
     assert resolve_hook({"mode": "full"})["mode"] == "full"
+
+
+@pytest.mark.parametrize(
+    "track, forced, flags, mode",
+    [
+        ({"mode": "auto"}, None, {}, "auto"),
+        ({}, None, {"mode": "auto"}, "auto"),
+        ({"count": 2}, None, {}, "auto"),  # several windows only make sense as hooks
+        ({"count": 1}, None, {}, "full"),
+        ({"mode": "full", "count": 2}, None, {}, "full"),  # an explicit mode wins
+        ({"count": 2}, {"mode": "full"}, {}, "full"),
+        ({"count": 2}, None, {"mode": "full"}, "full"),
+        ({}, None, {"count": 1}, "auto"),  # --hooks N asks for hooks
+        ({"mode": "full"}, None, {"count": 2}, "auto"),
+        ({"start": 10, "end": 50}, None, {"count": 2}, "manual"),
+    ],
+)
+def test_hook_mode_resolution(track, forced, flags, mode):
+    assert resolve_hook(track, {"hook": forced}, flags)["mode"] == mode
+
+
+def test_hooks_flag_conflicts_with_hook_full():
+    with pytest.raises(ValueError, match="--hook full"):
+        resolve_hook(flags={"mode": "full", "count": 2})
 
 
 def test_hook_manual_mode():

@@ -744,6 +744,25 @@ def test_update_metadata_round_trips(client):
     assert client.get("/api/tracks/renamed-beat").status_code == 404
 
 
+def test_hook_mode_saves_and_drives_the_export(client):
+    res = client.put("/api/tracks/demo_track/hook", json={"mode": "auto"})
+    assert res.status_code == 200 and res.json()["mode"] == "auto"
+    assert client.get("/api/tracks/demo_track").json()["hook"]["mode"] == "auto"
+    res = client.put("/api/tracks/demo_track/hook", json={"mode": "full"})
+    assert res.json()["mode"] == "full"
+    assert client.put("/api/tracks/demo_track/hook", json={"mode": "x"}).status_code == 422
+
+
+def test_hook_mode_keeps_an_exact_window(client, tmp_path):
+    manifest_file = next(tmp_path.rglob("demo_track/track.json"))
+    manifest = json.loads(manifest_file.read_text())
+    manifest["hook"] = {"start": 1.0, "end": 4.0}
+    manifest_file.write_text(json.dumps(manifest))
+    res = client.put("/api/tracks/demo_track/hook", json={"mode": "full"})
+    assert res.status_code == 400
+    assert json.loads(manifest_file.read_text())["hook"] == {"start": 1.0, "end": 4.0}
+
+
 def test_update_metadata_rejects_empty_title(client):
     res = client.put("/api/tracks/demo_track/metadata", json={"title": "   "})
     assert res.status_code == 400

@@ -72,13 +72,17 @@ def _add_style_args(p: argparse.ArgumentParser) -> None:
 
 
 def _add_hook_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--hook", default=None, help="auto | full | START-END (seconds)")
+    p.add_argument(
+        "--hook",
+        default=None,
+        help="9:16 and 1:1 length: full (default) | auto | START-END (seconds)",
+    )
     p.add_argument(
         "--hooks",
         type=int,
         dest="hook_count",
         metavar="N",
-        help="auto hook windows per short aspect (1-3); N>1 names them _hook1.._hookN",
+        help="render the top N auto hook windows (1-3); N>1 names them _hook1.._hookN",
     )
     p.add_argument("--bpm", type=float)
     p.add_argument("--tempo-multiplier", type=float, dest="tempo_multiplier")
@@ -205,9 +209,9 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
         media += f"  clips: {len(track.clips)}"
     print(f"  preset: {style['preset']}  fps: {style['fps']}  {media}")
     hook = track.hook
-    line = f"  hook: {hook['mode']}  target: {hook['target']:.0f}s"
+    line = f"  hook: {hook['mode']}"
     if hook["mode"] == "auto":
-        line += f"  count: {hook['count']}"
+        line += f"  target: {hook['target']:.0f}s  count: {hook['count']}"
     print(line)
     sections = beatmap.get("sections") or []
     if sections and not track.overrides.get("cuts"):

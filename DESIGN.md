@@ -11,7 +11,7 @@ YouTube without editing every track by hand. The pipeline must be:
 - **CLI-first** and **batchable** — drop a folder, run one command, get exports.
 - **Deterministic** — same inputs and same settings produce the same video.
 - **Cheap per track** — a new beat needs a folder and 3 images, nothing else.
-- **Aspect-native** — one edit, rendered as 16:9 full and 9:16 / 1:1 short hooks.
+- **Aspect-native** — one edit, rendered as 16:9, 9:16 and 1:1; a short hook window is opt-in.
 - **Musical** — cuts and motion are keyed to the beat and to the track's energy.
 - **Ready by default** — with no options set, the data-HUD look should be postable for
   most beats; settings are for tuning, not required setup (#88).
@@ -22,7 +22,7 @@ Non-goal (v1): a timeline editor, real-time/live visuals, generated imagery.
 
 - `vp batch tracks/` renders every track folder to all variants with no per-track edits.
 - A 3-minute beat renders in ≤3 min per variant on an M-series Mac (16:9 full is the
-  slowest; hooks are cheaper).
+  slowest; hook windows are cheaper).
 - Renders are beat-accurate: cuts land on the intended beats within one frame.
 - Hook exports are 30–60 s and start on a musically sensible boundary.
 - Re-running skips up-to-date outputs and is safe to interrupt.
@@ -77,7 +77,7 @@ Rules:
     "title_font": null
   },
   "hook": {
-    "mode": "auto",
+    "mode": "full",
     "target": 45.0,
     "start": null,
     "end": null,
@@ -115,8 +115,8 @@ Each stage is a separate module so it can be unit-tested and reused:
 
 Planning produces two windows from one analysis:
 
-- **full** — the whole track, used by the 16:9 export.
-- **hook** — a 30–60 s high-energy excerpt, used by 9:16 and 1:1.
+- **full** — the whole track: always for 16:9, and the default for 9:16 and 1:1.
+- **hook** — a 30–60 s high-energy excerpt, for 9:16 and 1:1 when asked for (#151).
 
 Both use the same energy-reactive planner and crossfade math; only the window and the
 HUD/composition differ. This keeps the hook versions musically consistent with the full
@@ -200,7 +200,8 @@ is centered on its beat.
 
 ### 4.3 Hook selection (9:16 and 1:1)
 
-Select a short window from the full track:
+Opt-in (#151): `hook.mode` defaults to `full`, so every aspect renders the whole track
+from 0:00. With `hook.mode: "auto"` or `--hook auto`, select a short window:
 
 - Target 45 s, clamped to 30–60 s and to the track length.
 - Score candidate start points on downbeats / section boundaries:
@@ -210,12 +211,12 @@ Select a short window from the full track:
   plateau; require the window end to land on a boundary.
 - Rebase the window to 0, then run the timeline planner inside it. Audio is trimmed to
   the same window.
-- `hook.mode: "full"` disables the hook (render the whole track vertically/square).
 - `overrides.hook` or `--hook START-END` forces an exact window.
 - `hook.count` / `--hooks N` (1–3, #52): keep the top N auto candidates greedily, best
   first, skipping any that overlap an already chosen window by more than 25% of the
   shorter one. Hook 1 is the single best window regardless of N, so raising the count
-  never re-renders it. Manual/full windows are single; short tracks may yield fewer.
+  never re-renders it. `--hooks N`, or a count above 1 with no mode, implies `auto`;
+  `--hooks` with `--hook full` is an error. Manual/full windows are single; short tracks may yield fewer.
 
 ### 4.4 Visual system
 
@@ -315,7 +316,7 @@ the compositor restores the footage timebase, so the frames, and the encoded fil
 byte-identical to the single-process graph (`tests/test_render_pipeline.py`). The split
 sits after the linework overlay because that balances the stages best.
 
-Variants: `16x9` full, `9x16` hook, `1x1` hook. Hooks trim both video and audio to the
+Variants: `16x9`, `9x16`, `1x1`, all full-length by default. Hook windows trim both video and audio to the
 selected window.
 
 Renderer notes:
@@ -350,8 +351,8 @@ plus one flag per `STYLE_FIELDS` key (`--beats-per-cut`, `--font`, `--title-font
 Behavior:
 
 - `--aspect`: `vertical`, `horizontal`, `square`, or `all` (default: all).
-- `--hook`: `auto` (default), `full` (no trimming), or `START-END` seconds.
-- `--hooks N`: auto hook windows per short aspect (1–3; `_hook1`.. `_hookN` when N > 1).
+- `--hook`: `full` (default), `auto` (a scored window), or `START-END` seconds.
+- `--hooks N`: the top N auto hook windows for 9:16 and 1:1 (1–3; `_hook1`.. `_hookN` when N > 1).
 - `--force`: re-render even if outputs are current.
 - `--jobs`: tracks rendered concurrently (default 1; ffmpeg is already multithreaded).
 - Batch isolates failures, prints a `rendered n/m` summary, exits non-zero if any failed.
@@ -409,8 +410,8 @@ and exports byte-identical to a headless run. Key constraints:
 ```
 out/<id>/                # id = track folder name
   <id>_16x9.mp4        # full track
-  <id>_9x16_hook.mp4   # 30–60s excerpt
-  <id>_1x1_hook.mp4    # 30–60s excerpt
+  <id>_9x16.mp4        # full track (<id>_9x16_hook.mp4 with a hook window)
+  <id>_1x1.mp4         # full track (<id>_1x1_hook.mp4 with a hook window)
   <id>_*.jpg           # one thumbnail per video: 1280x720 / 1080x1920 / 1080x1080
   <id>_post.txt|json   # posting kit: title, description, hashtags, videos (#53)
 ```
@@ -423,7 +424,9 @@ regenerated only when the video is newer; the text files are rewritten only when
 change.
 
 `vp publish` (#119, `vp/publish.py`) reads the kit and uploads the 16:9 video to
-YouTube, and hook 1 of the 9:16 video as a Short and as an Instagram Reel. It is private
+YouTube, and the 9:16 video (hook 1 if it has windows) as a Short and as an Instagram Reel. A
+video over a platform's length or size limit stops the run before any upload (#151),
+rather than silently posting a shorter cut. It is private
 first: YouTube uploads are `private` and Instagram is skipped without `--public`.
 `<id>_published.json` records each post with the render's sidecar fingerprint, so
 a rerun posts nothing twice. YouTube is the Data API v3 (loopback OAuth with PKCE,
@@ -481,7 +484,7 @@ os.10-visualizer-studio/
 - Analysis is a one-time cost per track (cached; ~1–3 s).
 - Rendering is dominated by `zoompan` + x264. Prototype: ~0.7× realtime for 9:16 at
   2× supersample. Target ≤ 1× realtime for the full 16:9 render.
-- Hook exports (9:16 / 1:1) are cheaper because they only render 30–60 s.
+- Hook windows (9:16 / 1:1) are cheaper because they only render 30–60 s.
 - Optimizations kept in reserve: lower supersample factor, `preset veryfast`,
   pre-scaled image cache, concurrent variants.
 
@@ -521,16 +524,17 @@ os.10-visualizer-studio/
   mix and the studio's timeline stays a list of paths.
 - **D5 — Text.** Title + artist + handle; bundled OFL faces with `font`/`meta_font`,
   `text_case`, `tracking`, and `line_spacing`. `title_font` remains a path override.
-- **D6 — Naming.** `<id>_16x9.mp4`, `<id>_9x16_hook.mp4`, `<id>_1x1_hook.mp4`
-  (`_hook1`, `_hook2`, ... when `hook.count` > 1, #52), where
+- **D6 — Naming.** `<id>_16x9.mp4`, `<id>_9x16.mp4`, `<id>_1x1.mp4`; a hook window adds
+  `_hook` (`_hook1`, `_hook2`, ... when `hook.count` > 1, #52), where
   `<id>` is the track folder name (#42; originally a title slug, which collided on
   duplicate titles and moved outputs on rename). Titles are display-only.
 - **D7 — Tempo override.** `overrides.bpm` + `tempo_multiplier` + `--bpm`.
 - **D8 — Batch concurrency.** Default `--jobs 1`; expose the flag.
 - **D9 — Loudness.** -14 LUFS integrated, -1.5 dBTP true peak, 48 kHz AAC.
 - **D10 — FPS.** 30 default; 60 optional later.
-- **D11 — Length/versioning.** 16:9 is the full track; 9:16 and 1:1 are 30–60 s hooks
-  (default 45 s), auto-selected or manually overridden.
+- **D11 — Length/versioning.** Every aspect is the full track (#151; 9:16 and 1:1 were
+  auto hooks before). 9:16 and 1:1 can opt into a 30–60 s hook (default 45 s),
+  auto-selected or set by hand.
 - **D12 — Formats.** 9:16, 1:1, and 16:9 at 30 fps.
 - **D13 — Vibe tailoring.** Retired with `auto` in #88. The music shapes the look
   through the reactive layers and energy-reactive cuts instead of a preset switch.
