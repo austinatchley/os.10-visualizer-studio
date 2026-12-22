@@ -1028,7 +1028,6 @@
           "clips": {
             "items": {
               "type": "string",
-              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -1046,7 +1045,6 @@
           "images": {
             "items": {
               "type": "string",
-              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -1070,7 +1068,6 @@
             "anyOf": [
               {
                 "type": "string",
-                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -1082,7 +1079,6 @@
           "images": {
             "items": {
               "type": "string",
-              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -1956,7 +1952,7 @@
           "fade_in": {
             "type": "number",
             "title": "Fade In",
-            "default": 0.4
+            "default": 0.0
           },
           "fade_out": {
             "type": "number",

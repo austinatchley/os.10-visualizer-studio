@@ -100,6 +100,8 @@ def _cases():
         {},
     )
     yield "no-fades", {"fade_in": 0, "fade_out": 0}, "vertical", False, {}
+    # An explicit fade-in still fades picture and sound together (#150).
+    yield "fade-in", {"fade_in": 0.4}, "vertical", False, {}
     yield (
         "spectrum",
         {"spectrum": True},

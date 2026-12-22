@@ -254,7 +254,8 @@ Layers, bottom to top:
 4. **HUD** — bottom gradient, title, and a smaller meta line (`artist · handle`).
    Pre-rendered as a transparent PNG with Pillow (Homebrew ffmpeg has no `drawtext`),
    faded in with alpha.
-5. **Global fade** — 0.4 s in, 0.8 s out (video + audio).
+5. **Global fade** — none in, 0.8 s out (video + audio). Frame 0 is a full picture because
+   platforms use it as the cover (#150); a window that starts mid-track gets a 20 ms audio declick.
 
 Moves are intentionally few and reused: beat/energy-aligned crossfade cuts + `beat_punch`
 on big hits + title fade. No looping zoom: the image only moves when the music hits (#100). This is what makes it look intentional instead of random.

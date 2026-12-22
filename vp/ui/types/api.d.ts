@@ -659,7 +659,7 @@ export interface components {
             crossfade: number;
             /**
              * Fade In
-             * @default 0.4
+             * @default 0
              */
             fade_in: number;
             /**
