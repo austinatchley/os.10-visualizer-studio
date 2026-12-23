@@ -26,7 +26,7 @@ from .fonts import READOUT_FONT, resolve_face, style_faces
 from .readouts import wants_readouts
 from .textures import DEFAULT_TEXTURES_DIR, resolve_texture
 
-RENDER_VERSION = 10  # 10: #140 sampler player layout, eased knobs; 9: #108 planar-RGB overlays
+RENDER_VERSION = 11  # 11: #150 no fade from black; 10: #140 sampler player layout
 SIDECAR_SUFFIX = ".vp.json"
 
 

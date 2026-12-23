@@ -18,8 +18,8 @@ SHORT = ROOT / "fixtures" / "d_short"
 pytestmark = pytest.mark.usefixtures("small_exports")
 
 
-def test_fade_keys_are_in_the_schema_with_previous_defaults():
-    assert DEFAULT_STYLE["fade_in"] == 0.4
+def test_fade_keys_are_in_the_schema():
+    assert DEFAULT_STYLE["fade_in"] == 0  # frame 0 is a full picture (#150)
     assert DEFAULT_STYLE["fade_out"] == 0.8
     assert STYLE_FIELDS["fade_in"]["type"] == "float"
     assert resolve_style({"fade_in": 0, "fade_out": 2.5})["fade_out"] == 2.5
@@ -67,7 +67,7 @@ def test_zero_fades_emit_no_filters():
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
-@pytest.mark.parametrize("fade_in, black", [(0.0, False), (0.4, True)])
+@pytest.mark.parametrize("fade_in, black", [(None, False), (0.0, False), (0.4, True)])
 def test_fade_in_controls_first_frame(tmp_path, fade_in, black):
     if not SHORT.is_dir():
         pytest.skip("fixtures missing; run scripts/make_fixtures.py")
@@ -76,7 +76,8 @@ def test_fade_in_controls_first_frame(tmp_path, fade_in, black):
     from vp.render import render
     from vp.track import load_track
 
-    track = load_track(SHORT, overrides={"fade_in": fade_in, "show_title": False})
+    fade = {} if fade_in is None else {"fade_in": fade_in}  # None: the default
+    track = load_track(SHORT, overrides={"show_title": False} | fade)
     beatmap = load_beatmap(track)
     out = render(track, VERTICAL, beatmap, tmp_path / "v.mp4", window=(0.0, 2.0))
 

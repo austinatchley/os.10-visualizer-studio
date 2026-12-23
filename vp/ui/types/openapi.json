@@ -1956,7 +1956,7 @@
           "fade_in": {
             "type": "number",
             "title": "Fade In",
-            "default": 0.4
+            "default": 0.0
           },
           "fade_out": {
             "type": "number",

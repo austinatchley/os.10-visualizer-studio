@@ -66,6 +66,11 @@ GRADES: dict[str, str] = {
 }
 
 
+# A window that opens mid-music would click without a fade; short enough to keep the
+# first hit's punch (#150). Audio only: the picture starts at full brightness.
+DECLICK = 0.02
+
+
 def fade_times(fade_in: float, fade_out: float, duration: float) -> tuple[float, float]:
     """Clamp the start/end fades to the clip (issue #45).
 
@@ -677,13 +682,15 @@ def build_graph(
 
     maps = ["-map", "[vout]"]
     if audio_idx is not None:
+        audio_in = max(style["fade_in"], DECLICK) if window_start > 0 else style["fade_in"]
+        audio_fades = fade_times(audio_in, style["fade_out"], duration)
         audio_chain = [
             f"atrim={window_start:.3f}:{window_end:.3f}",
             "asetpts=PTS-STARTPTS",
             "loudnorm=I=-14:TP=-1.5:LRA=11",
             "aresample=48000",
             "aformat=channel_layouts=stereo",
-            *_fade_filters("afade", *fades, duration),
+            *_fade_filters("afade", *audio_fades, duration),
         ]
         parts.append(f"[{audio_idx}:a]" + ",".join(audio_chain) + "[aout]")
         maps += ["-map", "[aout]"]

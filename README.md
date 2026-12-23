@@ -146,7 +146,7 @@ Everything is optional. Only include what differs from the defaults.
 | `preset` | `datahud` | `datahud` (the default look), `vgm`, or `sampler`. Retired names (`clean`, `punchy`, `balanced`, `auto`) fall back to `datahud` with a warning |
 | `beats_per_cut` | `8` | Base interval; drops cut at half, intros and breakdowns at double |
 | `crossfade` | `0.35` | Seconds; clamped to 40% of the shortest segment |
-| `fade_in` | `0.4` | Seconds of fade from black + audio fade-in at the start; `0` = off |
+| `fade_in` | `0` | Seconds of fade from black + audio fade-in at the start. `0` opens on a full-brightness frame, which platforms may use as the cover; a hook that starts mid-track still gets a 20 ms audio fade so it doesn't click |
 | `fade_out` | `0.8` | Seconds of fade to black + audio fade-out at the end; `0` = off. Both shrink proportionally on clips shorter than their sum |
 | `zoom` | `0` | Ken Burns drift per cut (`1.0 → 1+zoom`, alternating in/out); `0` = still |
 | `fps` | `30` | `24`, `30`, or `60` |

@@ -27,7 +27,7 @@ DEFAULT_STYLE = {
     "look": "photo",
     "beats_per_cut": 8,
     "crossfade": 0.35,
-    "fade_in": 0.4,
+    "fade_in": 0.0,  # frame 0 is a postable picture (#150)
     "fade_out": 0.8,
     "zoom": 0.0,
     "fps": 30,
