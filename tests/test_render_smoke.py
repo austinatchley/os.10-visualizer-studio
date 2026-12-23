@@ -68,7 +68,7 @@ def short_renders(tmp_path_factory):
 def hook_render(tmp_path_factory):
     _require(LONG)
     out_dir = tmp_path_factory.mktemp("hook")
-    track = load_track(LONG)
+    track = load_track(LONG, {"mode": "auto"})
     beatmap = load_beatmap(track)
     variant = plan_variants(track, beatmap, out_dir, ["vertical"])[0]
     render(track, variant.aspect, beatmap, variant.path, window=variant.window)

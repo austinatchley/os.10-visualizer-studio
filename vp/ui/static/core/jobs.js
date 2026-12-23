@@ -5,8 +5,8 @@ import { loadPost } from "./post.js";
 import { store } from "./store.js";
 import { fail } from "./ui.js";
 
-// Export every aspect, short hooks first: they finish quickly while the full
-// 16:9 render is the long pole. The server runs exports one at a time (#113).
+// Export every aspect, the social ones first: a hook window finishes quickly, and
+// 16:9 is the long pole. The server runs exports one at a time (#113).
 const EXPORT_ORDER = ["vertical", "square", "horizontal"];
 
 export async function exportAll() {

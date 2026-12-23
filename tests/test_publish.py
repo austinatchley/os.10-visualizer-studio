@@ -292,3 +292,42 @@ def test_youtube_loopback_sign_in():
 def test_instagram_caption_does_not_repeat_the_title():
     kit = {**KIT, "title": "Demo", "description": "Demo\nprod. os.10"}
     assert instagram.caption(kit) == "Demo\nprod. os.10\n\n#demo #os10 #newmusic"
+
+
+def _full_vertical(out_dir, seconds):
+    """The kit as a default render writes it: a full-length 9:16 (#151)."""
+    video = {**KIT["videos"][1], "file": "demo_9x16.mp4", "start": 0.0, "end": seconds,
+             "hook": None}  # fmt: skip
+    (out_dir / video["file"]).write_bytes(b"video-full")
+    (out_dir / "demo_post.json").write_text(
+        json.dumps({**KIT, "videos": [KIT["videos"][0], video]})
+    )
+
+
+@pytest.mark.parametrize("target, limit", [("shorts", 180), ("instagram", 900)])
+def test_video_past_the_platform_limit_is_refused_before_any_upload(out_dir, target, limit):
+    _signed_in()
+    _full_vertical(out_dir, limit + 1.0)
+    fake = FakeApis()
+    with pytest.raises(ValueError, match=f"{target}: demo_9x16.mp4 is {limit + 1} s.*--hook auto"):
+        _run(out_dir, fake, targets=["youtube", target], public=True)
+    assert fake.calls == []  # not even the 16:9 that would have gone first
+    _full_vertical(out_dir, float(limit))
+    assert len(_run(out_dir, fake, targets=[target], public=True)) == 1
+
+
+def test_reel_past_the_size_limit_is_refused(out_dir, monkeypatch):
+    _signed_in()
+    monkeypatch.setitem(publish.MAX_BYTES, "instagram", 5)
+    fake = FakeApis()
+    with pytest.raises(ValueError, match="instagram: .* MB"):
+        _run(out_dir, fake, targets=["instagram"], public=True)
+    assert fake.calls == []
+
+
+def test_skipped_target_is_not_checked(out_dir):
+    """A private run skips Instagram, so its limit can't block the other posts."""
+    _signed_in()
+    _full_vertical(out_dir, 1000.0)
+    made = _run(out_dir, FakeApis(), targets=["youtube", "instagram"])
+    assert [p["target"] for p in made] == ["youtube"]

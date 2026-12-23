@@ -475,7 +475,7 @@ def looks_for(key: str) -> list[str]:
 
 
 DEFAULT_HOOK = {
-    "mode": "auto",
+    "mode": "full",  # every aspect renders the whole track; hook windows are opt-in (#151)
     "target": 45.0,
     "start": None,
     "end": None,
@@ -653,6 +653,10 @@ def resolve_hook(
     flags: dict | None = None,
     duration: float | None = None,
 ) -> dict:
+    """The track's hook settings: defaults → `hook` → `overrides.hook` → flags.
+
+    The default is `full`. A start/end makes it `manual`. Asking for several
+    windows (`count` > 1 with no mode, or any `--hooks N`) means `auto` (#151)."""
     flags = dict(flags or {})
     track_hook = dict(track_hook or {})
 
@@ -671,6 +675,18 @@ def resolve_hook(
         if key in flags and flags[key] is not None:
             hook[key] = flags[key]
 
+    count = hook["count"]
+    if isinstance(count, bool) or not isinstance(count, int | float) or count != int(count):
+        raise ValueError(f"hook count must be a whole number, got {count!r}")
+    count = int(count)
+    if not 1 <= count <= HOOK_COUNT_MAX:
+        raise ValueError(f"hook count must be 1-{HOOK_COUNT_MAX}, got {count}")
+
+    count_flag = flags.get("count") is not None
+    if count_flag and flags.get("mode") == "full":
+        raise ValueError("--hooks picks auto hook windows, so it can't be used with --hook full")
+    mode_set = any((layer or {}).get("mode") for layer in (track_hook, forced, flags))
+
     start, end = hook.get("start"), hook.get("end")
     if (start is None) != (end is None):
         raise ValueError("hook start and end must be provided together")
@@ -679,6 +695,8 @@ def resolve_hook(
         if start < 0 or end <= start:
             raise ValueError("hook must satisfy 0 <= start < end")
         hook["mode"] = "manual"
+    elif count_flag or (count > 1 and not mode_set):
+        hook["mode"] = "auto"
     elif hook.get("mode") == "full":
         hook["mode"] = "full"
     else:
@@ -688,13 +706,6 @@ def resolve_hook(
     target = max(HOOK_MIN, min(HOOK_MAX, target))
     if duration is not None:
         target = min(target, float(duration))
-
-    count = hook["count"]
-    if isinstance(count, bool) or not isinstance(count, int | float) or count != int(count):
-        raise ValueError(f"hook count must be a whole number, got {count!r}")
-    count = int(count)
-    if not 1 <= count <= HOOK_COUNT_MAX:
-        raise ValueError(f"hook count must be 1-{HOOK_COUNT_MAX}, got {count}")
 
     return {
         "mode": hook["mode"],

@@ -36,9 +36,17 @@ def test_inspect_prints_plan(capsys):
     assert main(["inspect", str(LONG)]) == 0
     out = capsys.readouterr().out
     assert "16x9 (full)" in out
-    assert "9x16 (hook)" in out
-    assert "1x1 (hook)" in out
+    assert "9x16 (full)" in out and "a_landscape_9x16.mp4" in out  # #151
+    assert "1x1 (full)" in out and "_hook" not in out
     assert "sections:" in out and "cut every" in out  # #11: planner decisions explained
+
+
+def test_inspect_hook_auto(capsys):
+    _require(LONG)
+    assert main(["inspect", str(LONG), "--hook", "auto"]) == 0
+    out = capsys.readouterr().out
+    assert "9x16 (hook)" in out and "1x1 (hook)" in out and "16x9 (full)" in out
+    assert "a_landscape_9x16_hook.mp4" in out
 
 
 def test_inspect_lists_multiple_hooks(capsys):

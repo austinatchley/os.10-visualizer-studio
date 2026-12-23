@@ -69,7 +69,7 @@ def test_tempo_within_tolerance_allowing_octaves(analyzed, name):
 @pytest.mark.parametrize("name", SPECS)
 def test_auto_hook_lands_on_the_drops(analyzed, name):
     spec, _, beatmap = analyzed[name]
-    start, end = select_hook(beatmap, resolve_hook(None, None))
+    start, end = select_hook(beatmap, resolve_hook({"mode": "auto"}))
     assert 30.0 - 1e-6 <= end - start <= 60.0 + 1e-6
 
     drops = _drops(spec)

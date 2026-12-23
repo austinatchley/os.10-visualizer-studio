@@ -9,7 +9,7 @@ resuming work in a fresh session.
 `os.10.vs` is a CLI-first visualizer studio that turns a beat plus a few stills into:
 
 - **16:9** full-track visualizer (YouTube)
-- **9:16** and **1:1** 30–60 s hooks (Reels / Shorts / feed)
+- **9:16** and **1:1** (Reels / Shorts / feed): full track, or an opt-in 30–60 s hook
 
 Cuts follow the detected sections and are beat-aligned; renders are deterministic and idempotent.
 A post-v1 FastAPI web studio (`vp ui`, or `vp desktop` in a native window) wraps the
@@ -51,11 +51,13 @@ Commands and flags: `README.md` §Commands and `vp <cmd> --help`. Code layout: e
   synthetic ones. `presets/*.json` (`vgm`) are overrides on top of it. Removed presets go
   in `config.RETIRED_PRESETS` (they warn and fall back) and removed keys in
   `RETIRED_STYLE_KEYS`.
-- **Aspects.** 16:9 is always full-length; 9:16 and 1:1 use hooks. Hooks are 30–60 s
-  (default 45) and auto-scored; short tracks render full and omit the `_hook` suffix.
+- **Aspects.** Every aspect is full-length by default (#151); 16:9 always is. 9:16 and 1:1
+  opt into a hook with `hook.mode: "auto"`, `--hook auto`, `--hooks N`, or the studio's
+  length menu. Hooks are 30–60 s (default 45) and auto-scored; full renders omit the
+  `_hook` suffix. `vp publish` refuses a video over the platform's limit before uploading.
   `hook.count` > 1 (`--hooks N`) renders the top N windows (≤25% overlap) as
   `_hook1`..`_hookN`; hook 1 never depends on N, and a count of 1 keeps the plain `_hook`
-  name. `render.window_for` (studio previews/exports) is always hook 1.
+  name. `render.window_for` (studio previews) is the full track, or hook 1.
 - **Audio.** `loudnorm -14 LUFS`, true peak -1.5 dBTP, then `aresample=48000`. AAC 192k.
   The 48 kHz choice is the video-deliverable convention, not a quality requirement.
 - **Video.** H.264 CRF 18 (preset `faster`, #108), 30 fps, `yuv420p` with TV range (`scale=out_range=tv`),

@@ -75,6 +75,12 @@ class MetadataPayload(BaseModel):
     handle: str | None = None
 
 
+class HookPayload(BaseModel):
+    """What 9:16 and 1:1 cover: the whole track, or the auto-picked window (#151)."""
+
+    mode: Literal["full", "auto"]
+
+
 class PostTemplates(BaseModel):
     """The `post` section of track.json (#53); None means the default."""
 

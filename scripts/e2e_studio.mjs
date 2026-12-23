@@ -131,6 +131,17 @@ try {
   await idle();
   check((await page.textContent('.control[data-key="beats_per_cut"] output')) === "8", "reset restores slider");
 
+  // 9:16 / 1:1 length: full by default, the hook window is opt-in (#151)
+  check((await page.inputValue("#hook-mode")) === "full", "length defaults to the full track");
+  await page.selectOption("#hook-mode", "auto");
+  await sleep(1000);
+  await idle();
+  check((await j(`/api/tracks/${id}`)).hook.mode === "auto" && (await page.inputValue("#hook-mode")) === "auto", "hook window saved");
+  await page.selectOption("#hook-mode", "full");
+  await sleep(1000);
+  await idle();
+  check((await j(`/api/tracks/${id}`)).hook.mode === "full", "full track restored");
+
   // Post
   await page.fill("#post-title", "{title} out now");
   await sleep(1200);

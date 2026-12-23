@@ -394,7 +394,7 @@ def select_hooks(beatmap: dict, hook: dict) -> list[HookWindow]:
     windows are single by definition; a short track may yield fewer windows
     than asked for."""
     duration = float(beatmap.get("duration") or 0.0)
-    mode = hook.get("mode", "auto")
+    mode = hook.get("mode", "full")
 
     if mode == "full":
         return [HookWindow(0.0, duration)]

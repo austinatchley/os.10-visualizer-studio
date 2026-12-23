@@ -200,6 +200,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tracks/{track_id}/hook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Hook */
+        put: operations["save_hook_api_tracks__track_id__hook_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tracks/{track_id}/post": {
         parameters: {
             query?: never;
@@ -413,6 +430,17 @@ export interface components {
             end: number | null;
             /** Count */
             count: number;
+        };
+        /**
+         * HookPayload
+         * @description What 9:16 and 1:1 cover: the whole track, or the auto-picked window (#151).
+         */
+        HookPayload: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "full" | "auto";
         };
         /** ImageNamesPayload */
         ImageNamesPayload: {
@@ -1522,6 +1550,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_hook_api_tracks__track_id__hook_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HookPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hook"];
                 };
             };
             /** @description Validation Error */
